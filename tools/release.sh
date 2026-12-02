@@ -57,7 +57,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # The assets of v<version>, all in dist/.
-mac_assets="HaikuPinyin-$version-mac.zip HaikuPinyin-$version.dmg HaikuPinyin-$version.pkg latest.json"
+# The Mac files are <app>-<version>-<os>-<cpu>; the app is universal.
+mac=haiku-pinyin-$version-macos-universal
+mac_assets="$mac.zip $mac.dmg $mac.pkg latest.json"
 debs=
 for arch in arm64 amd64; do
 	debs="$debs haiku-pinyin_${version}_$arch.deb fcitx5-haiku-pinyin_${version}_$arch.deb"
@@ -92,6 +94,11 @@ preflight() {
 	fi
 	if tools/release-notes.sh "$version" > "$tmp/notes" 2>"$tmp/notes.err"; then
 		ok "CHANGELOG.md has notes for $version ($(grep -c '^- ' "$tmp/notes") items)"
+		# The notes' layout: one sentence, then the changes.
+		case $(head -1 "$tmp/notes") in
+			"- "*|"#"*) bad "CHANGELOG.md's notes for $version don't open with a sentence on what the release does" ;;
+			*) ok "the notes open with a sentence" ;;
+		esac
 	else
 		bad "$(cat "$tmp/notes.err")"
 	fi
@@ -145,8 +152,8 @@ check() {
 	[ $failed = 0 ] || return 0
 	d=$DIST
 	grep -q "\"version\": \"$version\"" "$d/latest.json" \
-		&& grep -q "/v$version/HaikuPinyin-$version-mac.zip" "$d/latest.json" \
-		&& grep -q "\"sha256\": \"$(shasum -a 256 "$d/HaikuPinyin-$version-mac.zip" | cut -d' ' -f1)\"" "$d/latest.json" \
+		&& grep -q "/v$version/$mac.zip" "$d/latest.json" \
+		&& grep -q "\"sha256\": \"$(shasum -a 256 "$d/$mac.zip" | cut -d' ' -f1)\"" "$d/latest.json" \
 		&& ok "latest.json: $version, the zip's URL and checksum" \
 		|| bad "latest.json isn't for this version's zip"
 	listed=$(grep -c '^Filename: ' "$d/Packages" || true)
@@ -191,17 +198,17 @@ check() {
 		grep -q "  $f\$" "$d/SHA256SUMS" || bad "SHA256SUMS has no $f"
 	done
 
-	pkgutil --check-signature "$d/HaikuPinyin-$version.pkg" 2>&1 | grep -qF "$INSTALLER_SIGN" \
+	pkgutil --check-signature "$d/$mac.pkg" 2>&1 | grep -qF "$INSTALLER_SIGN" \
 		&& ok "pkgutil: the .pkg is signed by $INSTALLER_SIGN" || bad "the .pkg isn't signed by $INSTALLER_SIGN"
-	spctl -a -t install "$d/HaikuPinyin-$version.pkg" 2>/dev/null \
+	spctl -a -t install "$d/$mac.pkg" 2>/dev/null \
 		&& ok "spctl: the .pkg is accepted" || bad "spctl rejects the .pkg"
-	spctl -a -t open --context context:primary-signature "$d/HaikuPinyin-$version.dmg" 2>/dev/null \
+	spctl -a -t open --context context:primary-signature "$d/$mac.dmg" 2>/dev/null \
 		&& ok "spctl: the .dmg is accepted" || bad "spctl rejects the .dmg"
-	for f in HaikuPinyin-$version.dmg HaikuPinyin-$version.pkg; do
+	for f in $mac.dmg $mac.pkg; do
 		xcrun stapler validate -q "$d/$f" >/dev/null 2>&1 \
 			&& ok "$f has its notarization ticket" || bad "$f isn't stapled"
 	done
-	ditto -x -k "$d/HaikuPinyin-$version-mac.zip" "$tmp/zip"
+	ditto -x -k "$d/$mac.zip" "$tmp/zip"
 	app=$tmp/zip/HaikuPinyin.app
 	shown=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$app/Contents/Info.plist" 2>/dev/null)
 	[ "$shown" = "$version" ] && ok "the zip's app is $version" || bad "the zip's app is ${shown:-?}, not $version"
@@ -209,7 +216,7 @@ check() {
 		&& ok "spctl: the zip's app is accepted" || bad "the zip's app doesn't verify"
 	# The same version in the disk image and the package, not a renamed one.
 	mkdir "$tmp/dmg" "$tmp/pkg"
-	if hdiutil attach -quiet -nobrowse -readonly -mountpoint "$tmp/dmg" "$d/HaikuPinyin-$version.dmg"; then
+	if hdiutil attach -quiet -nobrowse -readonly -mountpoint "$tmp/dmg" "$d/$mac.dmg"; then
 		shown=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" \
 			"$tmp/dmg/HaikuPinyin.app/Contents/Info.plist" 2>/dev/null || true)
 		hdiutil detach -quiet "$tmp/dmg"
@@ -218,15 +225,15 @@ check() {
 	else
 		bad "the .dmg doesn't mount"
 	fi
-	pkg=$(cd "$d" && pwd)/HaikuPinyin-$version.pkg
+	pkg=$(cd "$d" && pwd)/$mac.pkg
 	(cd "$tmp/pkg" && xar -xf "$pkg" 2>/dev/null) \
 		&& grep -q "<pkg-info [^>]*version=\"$version\"" "$tmp"/pkg/*.pkg/PackageInfo \
 		&& ok "the .pkg installs $version" || bad "the .pkg isn't $version"
 }
 
+# The last line of the notes: one file per system, the rest is in the README.
 downloads() {
-	v=$version
-	echo "Downloads: \`HaikuPinyin-$v.pkg\` or \`.dmg\` (macOS 13+, signed and notarized; installed copies update on their own), \`haiku-pinyin_${v}_arm64.deb\` / \`_amd64.deb\` (IBus) or \`fcitx5-haiku-pinyin_${v}_arm64.deb\` / \`_amd64.deb\` (Fcitx5), each with \`haiku-pinyin-data_${v}_all.deb\` (Ubuntu 22.04+, Debian 12+; or \`sudo apt upgrade\`), \`haiku_pinyin-$v-1-arm64.hpkg\` / \`-x86_64.hpkg\` (Haiku 64-bit). Arch and Fedora packages build from \`$tarball\`. Check any download against \`SHA256SUMS\`, signed in \`SHA256SUMS.asc\` with \`haiku-pinyin-release.asc\`."
+	echo "**Downloads:** Mac (Apple silicon or Intel): \`$mac.pkg\` (installer) or \`$mac.dmg\`. Linux: \`sudo apt upgrade\`, or the \`.deb\` files for your CPU ([apt setup](https://github.com/$repo#install-on-linux)). Haiku: the \`.hpkg\` for your system."
 }
 
 steps() {
@@ -283,7 +290,7 @@ publish() {
 	{ cat "$tmp/notes"; echo; downloads; } > "$tmp/release.md"
 	# shellcheck disable=SC2046
 	(cd "$DIST" && gh_ release create "v$version" --repo $repo --target "$sha" \
-		--title "v$version" --latest --notes-file "$tmp/release.md" $(assets))
+		--title "Haiku Pinyin $version" --latest --notes-file "$tmp/release.md" $(assets))
 	gh_ release view "v$version" --repo $repo --json assets -q '.assets[].name' \
 		| sort > "$tmp/uploaded"
 	assets | tr ' ' '\n' | grep . | sort > "$tmp/expected"

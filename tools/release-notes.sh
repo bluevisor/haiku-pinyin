@@ -3,8 +3,9 @@
 # or Unreleased when it has none yet (the usual case just before a release).
 #   tools/release-notes.sh [--plain] [<version>]     (default: VERSION)
 # --plain drops the Markdown, for the Mac updater's feed (macos/release.sh).
-# The GitHub release takes the Markdown, with the downloads line after it:
-#   gh release create v$V --notes-file <(tools/release-notes.sh $V) …
+# The GitHub release takes the Markdown, with the downloads line after it
+# (tools/release.sh). The layout, every release: one sentence on what the
+# release does, the changes as "- **Change:** what it does", **Downloads:**.
 set -e
 cd "$(dirname "$0")/.."
 plain=

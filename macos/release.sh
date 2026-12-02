@@ -17,9 +17,11 @@ INSTALLER_SIGN=${INSTALLER_SIGN:-"Developer ID Installer: Zheng Zheng (CKGXYS3R8
 NOTARY_PROFILE=${NOTARY_PROFILE:-terminal-cam-notary}
 NOTES=${NOTES:-$(tools/release-notes.sh --plain "$version")}
 app=build/HaikuPinyin.app
-zip=dist/HaikuPinyin-$version-mac.zip
-dmg=dist/HaikuPinyin-$version.dmg
-pkg=dist/HaikuPinyin-$version.pkg
+# <app>-<version>-<os>-<cpu>: the app is universal (macos/build.sh).
+name=haiku-pinyin-$version-macos-universal
+zip=dist/$name.zip
+dmg=dist/$name.dmg
+pkg=dist/$name.pkg
 
 fail() {
 	echo "release: $*" >&2
@@ -83,14 +85,14 @@ xcrun stapler staple -q "$pkg"
 sha=$(shasum -a 256 "$zip" | cut -d' ' -f1)
 minimum=$(/usr/libexec/PlistBuddy -c "Print LSMinimumSystemVersion" \
 	"$app/Contents/Info.plist")
-VERSION=$version SHA=$sha MINIMUM=$minimum NOTES=$NOTES python3 - <<'EOF' \
+VERSION=$version ZIP=$name.zip SHA=$sha MINIMUM=$minimum NOTES=$NOTES python3 - <<'EOF' \
 	> dist/latest.json
 import json, os
 version = os.environ["VERSION"]
 print(json.dumps({
 	"version": version,
 	"url": "https://github.com/bluevisor/haiku-pinyin/releases/download/"
-		f"v{version}/HaikuPinyin-{version}-mac.zip",
+		f"v{version}/{os.environ['ZIP']}",
 	"sha256": os.environ["SHA"],
 	"notes": os.environ["NOTES"],
 	"minimumSystemVersion": os.environ["MINIMUM"],

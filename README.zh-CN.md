@@ -27,11 +27,11 @@
 需要 macOS 13 或更新版本，Apple 芯片和 Intel 都可以。
 
 1. 从 [Releases](https://github.com/bluevisor/haiku-pinyin/releases/latest)
-   下载 `HaikuPinyin-<版本>.pkg`，双击打开。
+   下载 `haiku-pinyin-<版本>-macos-universal.pkg`，双击打开。
 2. 安装器会把它装进 `~/Library/Input Methods`，只给当前用户装，
    **不需要管理员密码**，装好后自动加进输入法菜单并切换过去。
 
-也可以下载 `HaikuPinyin-<版本>.dmg`，打开后运行 **HaikuPinyin**，
+也可以下载 `haiku-pinyin-<版本>-macos-universal.dmg`，打开后运行 **HaikuPinyin**，
 它会自己装好。如果 macOS 要求手动添加，它会提示并打开对应位置：
 系统设置 › 键盘 › 输入法 › 编辑… › **+** › 简体中文 › **海酷拼音**。
 

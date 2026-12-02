@@ -38,8 +38,9 @@ cd dist
 set -- haiku-pinyin_"$version"_*.deb fcitx5-haiku-pinyin_"$version"_*.deb \
 	haiku-pinyin-data_"$version"_all.deb haiku-pinyin-data-"$version".tar.xz \
 	haiku_pinyin-"$version"-*.hpkg \
-	HaikuPinyin-"$version"-mac.zip HaikuPinyin-"$version".dmg \
-	HaikuPinyin-"$version".pkg latest.json
+	haiku-pinyin-"$version"-macos-universal.zip \
+	haiku-pinyin-"$version"-macos-universal.dmg \
+	haiku-pinyin-"$version"-macos-universal.pkg latest.json
 for file; do
 	[ -f "$file" ] || fail "no dist/$file"
 done

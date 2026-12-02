@@ -5,9 +5,16 @@ as changes merge; at release, `tools/release-notes.sh` turns that section
 into the GitHub release notes and the Mac updater's feed, and it's renamed
 to the version.
 
+A section opens with one sentence on what the release does for someone
+typing, then a bullet per change, `- **<Change>:** <what it does>`. Keep the
+sentence true as bullets are added. No headings inside a section unless it's
+big enough to need `## New` and `## Fixed`.
+
 ## Unreleased
 
-- **English words the list lacks, as typed in shuangpin.** Keys that only
+English words the word list lacks now come out as typed in shuangpin.
+
+- **English words the list lacks, as typed in shuangpin:** Keys that only
   glue into characters that mean nothing together (落囊体么 for longtime)
   now offer the letters as typed first, then the characters to pick one by
   one, as keys no syllable explains already did.
