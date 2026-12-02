@@ -1,9 +1,10 @@
 // 海酷拼音 Haiku Pinyin for macOS: updating itself. Once a day (and when the
 // settings window asks) it reads latest.json from the newest GitHub release
 // (macos/release.sh writes it):
-//   {"version": "0.1.7", "url": "…/HaikuPinyin-0.1.7-mac.zip",
+//   {"version": "0.1.7", "url": "…/haiku-pinyin-0.1.7-macos-universal.zip",
 //    "sha256": "…", "notes": "…", "minimumSystemVersion": "13.0"}
-// A newer version is downloaded, checked against the SHA-256, unpacked and
+// The zip is fetched from that url, whatever its name (older releases called
+// it HaikuPinyin-<version>-mac.zip). A newer version is downloaded, checked against the SHA-256, unpacked and
 // checked again: it must be this method, signed with the same Developer ID.
 // Then it waits for the Mac to sit idle with nothing being typed, takes this
 // copy's place in ~/Library/Input Methods and quits; the system starts the

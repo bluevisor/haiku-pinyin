@@ -72,8 +72,8 @@ Follow the file you're in. In general:
 - **Say how you tested it**: which platform, which layout, what you typed
   and what came out.
 - **Something people will notice** gets a line under **Unreleased** in
-  [CHANGELOG.md](CHANGELOG.md), written for someone typing, not for a
-  programmer. Update the README when behavior it describes changes.
+  [CHANGELOG.md](CHANGELOG.md), as `- **<Change>:** <what it does>`,
+  written for someone typing, not for a programmer. Update the README when behavior it describes changes.
 - **Anything new that reaches the network** is off until the user turns it
   on, and updates [PRIVACY.md](PRIVACY.md) in the same pull request.
 - **Leave `VERSION` alone**; it moves as changes merge.

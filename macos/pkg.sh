@@ -1,17 +1,17 @@
 #!/bin/sh
-# Wraps build/HaikuPinyin.app in an installer package, dist/HaikuPinyin-<v>.pkg.
+# Wraps build/HaikuPinyin.app in an installer package, dist/haiku-pinyin-<v>-macos-universal.pkg.
 # It installs for the current user only (no admin password), into
 # ~/Library/Input Methods like the app's own installer, then registers and
 # turns on the method (macos/pkg/postinstall). macos/release.sh runs it on
 # the signed, stapled app and notarizes the result; on its own:
 #   macos/pkg.sh                                   unsigned, for testing
 #   INSTALLER_SIGN="Developer ID Installer: …" macos/pkg.sh
-# Test an install with: installer -pkg dist/HaikuPinyin-<v>.pkg -target CurrentUserHomeDirectory
+# Test an install with: installer -pkg dist/haiku-pinyin-<v>-macos-universal.pkg -target CurrentUserHomeDirectory
 set -e
 cd "$(dirname "$0")/.."
 version=$(cat VERSION)
 app=build/HaikuPinyin.app
-out=dist/HaikuPinyin-$version.pkg
+out=dist/haiku-pinyin-$version-macos-universal.pkg
 [ -d "$app" ] || { echo "pkg: no $app: run macos/build.sh" >&2; exit 1; }
 
 work=build/pkg

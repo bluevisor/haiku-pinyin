@@ -150,11 +150,11 @@ Everything in Using it below applies to both.
 ## Install on macOS
 
 On a Mac it's an InputMethodKit input method (macOS 13 or later, Apple
-silicon or Intel). Download `HaikuPinyin-<version>.pkg` from the
+silicon or Intel). Download `haiku-pinyin-<version>-macos-universal.pkg` from the
 [releases](https://github.com/bluevisor/haiku-pinyin/releases) and open it:
 the installer puts it in `~/Library/Input Methods` for you alone (no admin
 password), adds it to the input menu and switches to it. Or download
-`HaikuPinyin-<version>.dmg`, open it and open **HaikuPinyin**: it offers to
+`haiku-pinyin-<version>-macos-universal.dmg`, open it and open **HaikuPinyin**: it offers to
 install itself into
 `~/Library/Input Methods`, adds itself to the input menu and switches to it.
 When macOS wants that done by hand, it says so and opens the place: System

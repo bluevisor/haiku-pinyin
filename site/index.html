@@ -601,6 +601,9 @@ footer .right { margin-left: auto; }
 			if (re.test(release.assets[i].name)) return release.assets[i];
 		return null;
 	}
+	// haiku-pinyin-<version>-macos-universal.pkg; HaikuPinyin-<version>.pkg
+	// up to 0.1.46.
+	var MAC_PKG = /^haiku-?pinyin-.*\.pkg$/i, MAC_DMG = /^haiku-?pinyin-.*\.dmg$/i;
 	var ICON_DOWN = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12"/></svg>';
 
 	function button(a, label, primary) {
@@ -621,7 +624,7 @@ footer .right { margin-left: auto; }
 		row.textContent = "";
 		meta.textContent = "";
 		var primary = {
-			mac: asset(/^HaikuPinyin-.*\.pkg$/),
+			mac: asset(MAC_PKG),
 			haiku: asset(/x86_64\.hpkg$/)
 		}[os];
 		if (os === "mac" || os === "haiku") {
@@ -663,8 +666,8 @@ footer .right { margin-left: auto; }
 	function renderMac() {
 		var box = document.getElementById("mac-downloads");
 		box.textContent = "";
-		box.appendChild(button(asset(/^HaikuPinyin-.*\.pkg$/), t("pkg"), true));
-		var dmg = asset(/^HaikuPinyin-.*\.dmg$/);
+		box.appendChild(button(asset(MAC_PKG), t("pkg"), true));
+		var dmg = asset(MAC_DMG);
 		if (dmg || !release) box.appendChild(button(dmg, t("dmg"), false));
 	}
 
