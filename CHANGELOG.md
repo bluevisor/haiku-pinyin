@@ -7,6 +7,12 @@ to the version.
 
 ## Unreleased
 
+- **The full menu with Fcitx5.** On Fcitx5 desktops (CuteFish, KDE and
+  others) the input method's menu had only 中/英 and 词库. It now has
+  everything the GNOME (IBus) menu has: 全拼 or a 双拼 layout, how 双拼
+  spells a o e, 简体/繁體, the options (全角标点, Emoji, 中英混输, 云候选,
+  模糊音), candidates per page, and 设置…, which opens 海酷拼音's own page
+  of Fcitx5's settings. A choice takes effect at once and is saved.
 - **English words the list lacks, as typed in shuangpin.** Keys that only
   glue into characters that mean nothing together (落囊体么 for longtime)
   now offer the letters as typed first, then the characters to pick one by
