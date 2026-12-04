@@ -13,33 +13,49 @@
 #include "Words.h"
 
 
-static const struct {
-	const char* layout;
-	const char* label;
-} kLayouts[] = {
-	{"full", "全拼"},
-	{"pyjj", "双拼 · 拼音加加"},
-	{"xiaohe", "双拼 · 小鹤"},
-	{"ziranma", "双拼 · 自然码"},
-	{"mspy", "双拼 · 微软"},
-	{"abc", "双拼 · 智能ABC"},
+// The menu's words: English, then Chinese, shown with UI() (Common.h) in the
+// session's language.
+struct Label {
+	const char* english;
+	const char* chinese;
+
+	std::string Shown() const { return UI(english, chinese); }
 };
 
-static const char* const kScripts[] = { "简体中文", "繁體中文" };
+static const struct {
+	const char* layout;
+	Label label;
+} kLayouts[] = {
+	{"full", {"Full pinyin", "全拼"}},
+	{"pyjj", {"Shuangpin · Pinyin Jiajia", "双拼 · 拼音加加"}},
+	{"xiaohe", {"Shuangpin · Xiaohe", "双拼 · 小鹤"}},
+	{"ziranma", {"Shuangpin · Ziranma", "双拼 · 自然码"}},
+	{"mspy", {"Shuangpin · Microsoft", "双拼 · 微软"}},
+	{"abc", {"Shuangpin · Intelligent ABC", "双拼 · 智能ABC"}},
+};
+
+static const Label kScripts[] = {
+	{"Simplified Chinese", "简体中文"},
+	{"Traditional Chinese", "繁體中文"},
+};
 
 // How shuangpin spells a, o and e; in the order of haikupinyin::Vowels.
-static const char* const kVowels[] = {
-	"双拼 a o e: aa oo ee", "双拼 a o e: oa oo oe", "双拼 a o e: a o e 单键",
+static const Label kVowels[] = {
+	{"Shuangpin a o e: aa oo ee", "双拼 a o e: aa oo ee"},
+	{"Shuangpin a o e: oa oo oe", "双拼 a o e: oa oo oe"},
+	{"Shuangpin a o e: one key each", "双拼 a o e: a o e 单键"},
 };
 
 static const struct {
 	unsigned mask;
-	const char* label;
+	Label label;
 } kFuzzyGroups[] = {
-	{haikupinyin::kFuzzyRetroflex, "模糊音  z=zh  c=ch  s=sh"},
-	{haikupinyin::kFuzzyNasal, "模糊音  an=ang  en=eng  in=ing"},
+	{haikupinyin::kFuzzyRetroflex,
+		{"Fuzzy pinyin  z=zh  c=ch  s=sh", "模糊音  z=zh  c=ch  s=sh"}},
+	{haikupinyin::kFuzzyNasal,
+		{"Fuzzy pinyin  an=ang  en=eng  in=ing", "模糊音  an=ang  en=eng  in=ing"}},
 	{haikupinyin::kFuzzyNL | haikupinyin::kFuzzyFH | haikupinyin::kFuzzyRL,
-		"模糊音  n=l  f=h  r=l"},
+		{"Fuzzy pinyin  n=l  f=h  r=l", "模糊音  n=l  f=h  r=l"}},
 };
 
 
@@ -184,6 +200,14 @@ NewProperty(const char* key, IBusPropType type, const char* label,
 }
 
 
+static std::string
+PageLabel(int size)
+{
+	return UI((std::to_string(size) + " candidates per page").c_str(),
+		("每页 " + std::to_string(size) + " 个候选").c_str());
+}
+
+
 static IBusPropList*
 BuildProperties()
 {
@@ -196,22 +220,24 @@ BuildProperties()
 
 	// GNOME Shell shows the "InputMode" property's symbol in the top bar.
 	IBusProperty* mode = NewProperty("InputMode", PROP_TYPE_NORMAL,
-		chinese ? "中文 (Shift 切换)" : "English (Shift 切换)");
+		(chinese ? UI("Chinese (Shift switches)", "中文 (Shift 切换)")
+			: UI("English (Shift switches)", "English (Shift 切换)")).c_str());
 	ibus_property_set_symbol(mode,
 		ibus_text_new_from_string(chinese ? "中" : "英"));
 	ibus_property_set_tooltip(mode,
-		ibus_text_new_from_string("中 / 英 (Shift)"));
+		ibus_text_new_from_string(
+			UI("Chinese / English (Shift)", "中 / 英 (Shift)").c_str()));
 	ibus_prop_list_append(list, mode);
 
 	IBusPropList* layouts = ibus_prop_list_new();
-	std::string layoutLabel = "全拼";
+	std::string layoutLabel = kLayouts[0].label.Shown();
 	for (const auto& layout : kLayouts) {
 		bool marked = options.layout == layout.layout;
 		if (marked)
-			layoutLabel = layout.label;
+			layoutLabel = layout.label.Shown();
 		ibus_prop_list_append(layouts, NewProperty(
 			(std::string("layout.") + layout.layout).c_str(), PROP_TYPE_RADIO,
-			layout.label, marked));
+			layout.label.Shown().c_str(), marked));
 	}
 	ibus_prop_list_append(list, NewProperty("layout", PROP_TYPE_MENU,
 		layoutLabel.c_str(), false, layouts));
@@ -222,62 +248,65 @@ BuildProperties()
 	for (int i = 0; i < 3; i++) {
 		ibus_prop_list_append(vowels, NewProperty(
 			(std::string("vowels.") + std::to_string(i)).c_str(),
-			PROP_TYPE_RADIO, kVowels[i], chosen == i));
+			PROP_TYPE_RADIO, kVowels[i].Shown().c_str(), chosen == i));
 	}
 	ibus_prop_list_append(list, NewProperty("vowels", PROP_TYPE_MENU,
-		kVowels[chosen], false, vowels));
+		kVowels[chosen].Shown().c_str(), false, vowels));
 
 	IBusPropList* scripts = ibus_prop_list_new();
 	int script = options.script == haikupinyin::Script::kSimplified ? 0 : 1;
 	for (int i = 0; i < 2; i++) {
 		ibus_prop_list_append(scripts, NewProperty(
 			(std::string("script.") + std::to_string(i)).c_str(),
-			PROP_TYPE_RADIO, kScripts[i], script == i));
+			PROP_TYPE_RADIO, kScripts[i].Shown().c_str(), script == i));
 	}
 	ibus_prop_list_append(list, NewProperty("script", PROP_TYPE_MENU,
-		kScripts[script], false, scripts));
+		kScripts[script].Shown().c_str(), false, scripts));
 
 	IBusPropList* toggles = ibus_prop_list_new();
 	ibus_prop_list_append(toggles, NewProperty("fullwidth", PROP_TYPE_TOGGLE,
-		"全角标点", options.fullwidthPunctuation));
+		UI("Full-width punctuation", "全角标点").c_str(),
+		options.fullwidthPunctuation));
 	ibus_prop_list_append(toggles, NewProperty("emoji", PROP_TYPE_TOGGLE,
-		"Emoji 候选", options.emoji));
+		UI("Emoji", "Emoji 候选").c_str(), options.emoji));
 	ibus_prop_list_append(toggles, NewProperty("english", PROP_TYPE_TOGGLE,
-		"中英混输", options.english));
+		UI("Mixed Chinese and English", "中英混输").c_str(), options.english));
 	ibus_prop_list_append(toggles, NewProperty("cloud", PROP_TYPE_TOGGLE,
-		"云候选 (Google)", options.cloud));
+		UI("Cloud candidates (Google)", "云候选 (Google)").c_str(),
+		options.cloud));
 	for (const auto& group : kFuzzyGroups) {
 		ibus_prop_list_append(toggles, NewProperty(
 			(std::string("fuzzy.") + std::to_string(group.mask)).c_str(),
-			PROP_TYPE_TOGGLE, group.label,
+			PROP_TYPE_TOGGLE, group.label.Shown().c_str(),
 			(options.fuzzy & group.mask) == group.mask));
 	}
 	ibus_prop_list_append(list, NewProperty("options", PROP_TYPE_MENU,
-		"选项", false, toggles));
+		UI("Options", "选项").c_str(), false, toggles));
 
 	IBusPropList* sizes = ibus_prop_list_new();
 	for (int size : {5, 7, 9}) {
-		std::string label = "每页 " + std::to_string(size) + " 个候选";
+		std::string label = PageLabel(size);
 		ibus_prop_list_append(sizes, NewProperty(
 			(std::string("page.") + std::to_string(size)).c_str(),
 			PROP_TYPE_RADIO, label.c_str(), options.pageSize == size));
 	}
 	ibus_prop_list_append(list, NewProperty("page", PROP_TYPE_MENU,
-		("每页 " + std::to_string(options.pageSize) + " 个候选").c_str(),
+		PageLabel(options.pageSize).c_str(),
 		false, sizes));
 
 	IBusPropList* words = ibus_prop_list_new();
 	for (const WordsItem& item : kWordsItems) {
 		ibus_prop_list_append(words, NewProperty(item.key, PROP_TYPE_NORMAL,
-			item.label));
+			UI(item.english, item.label).c_str()));
 	}
 	ibus_prop_list_append(list, NewProperty("words", PROP_TYPE_MENU,
-		kWordsLabel, false, words));
+		UI(kWordsMenu.english, kWordsMenu.label).c_str(), false, words));
 
 	// The settings window, when it's installed.
 	static const bool sSetup = !SetupProgram().empty();
 	if (sSetup)
-		ibus_prop_list_append(list, NewProperty("setup", PROP_TYPE_NORMAL, "设置…"));
+		ibus_prop_list_append(list, NewProperty("setup", PROP_TYPE_NORMAL,
+			UI("Settings…", "设置…").c_str()));
 	return list;
 }
 

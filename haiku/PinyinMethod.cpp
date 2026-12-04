@@ -51,11 +51,15 @@ enum {
 static const struct {
 	unsigned mask;
 	const char* label;
+	const char* english;
 } kFuzzyGroups[] = {
-	{haikupinyin::kFuzzyRetroflex, "模糊音  z=zh  c=ch  s=sh"},
-	{haikupinyin::kFuzzyNasal, "模糊音  an=ang  en=eng  in=ing"},
+	{haikupinyin::kFuzzyRetroflex, "模糊音  z=zh  c=ch  s=sh",
+		"Fuzzy pinyin  z=zh  c=ch  s=sh"},
+	{haikupinyin::kFuzzyNasal, "模糊音  an=ang  en=eng  in=ing",
+		"Fuzzy pinyin  an=ang  en=eng  in=ing"},
 	{haikupinyin::kFuzzyNL | haikupinyin::kFuzzyFH | haikupinyin::kFuzzyRL,
-		"模糊音  n=l  f=h  r=l"},
+		"模糊音  n=l  f=h  r=l",
+		"Fuzzy pinyin  n=l  f=h  r=l"},
 };
 
 static const bigtime_t kCloudDelay = 120000;	// let typing settle first
@@ -65,16 +69,19 @@ static const bigtime_t kShiftTapLimit = 400000;
 static const struct {
 	const char* layout;
 	const char* label;
+	const char* english;
 } kLayouts[] = {
-	{"full", "全拼"},
-	{"pyjj", "双拼 · 拼音加加"},
-	{"xiaohe", "双拼 · 小鹤"},
-	{"ziranma", "双拼 · 自然码"},
-	{"mspy", "双拼 · 微软"},
-	{"abc", "双拼 · 智能ABC"},
+	{"full", "全拼", "Full pinyin"},
+	{"pyjj", "双拼 · 拼音加加", "Shuangpin · Pinyin Jiajia"},
+	{"xiaohe", "双拼 · 小鹤", "Shuangpin · Xiaohe"},
+	{"ziranma", "双拼 · 自然码", "Shuangpin · Ziranma"},
+	{"mspy", "双拼 · 微软", "Shuangpin · Microsoft"},
+	{"abc", "双拼 · 智能ABC", "Shuangpin · Intelligent ABC"},
 };
 
-static const char* const kScripts[] = { "简体中文", "繁體中文" };
+static const char* const kScripts[][2] = {
+	{"Simplified Chinese", "简体中文"}, {"Traditional Chinese", "繁體中文"},
+};
 
 
 static BPath
@@ -666,7 +673,10 @@ PinyinMethod::LooperMessage(BMessage* message)
 					return;
 				_Cancel(&events);
 				BPath path(&ref);
-				_Notify(fEngine.ImportWords(path.Path()).Summary().c_str());
+				haikupinyin::Engine::ImportResult result
+					= fEngine.ImportWords(path.Path());
+				_Notify(UI(&fEngine.TraditionalTable(),
+					result.Summary(true).c_str(), result.Summary().c_str()));
 				break;
 			}
 			case kMsgShowSettings:
@@ -687,14 +697,17 @@ PinyinMethod::LooperMessage(BMessage* message)
 				BPath path(&directory);
 				path.Append(name);
 				int count = 0;
-				BString text;
+				BString english, chinese;
 				if (fEngine.ExportWords(path.Path(), &count)) {
 					BNode node(path.Path());
 					BNodeInfo(&node).SetType("text/plain");
-					text << "导出了 " << count << " 个学到的词：" << name;
-				} else
-					text << "没能写入 " << path.Path();
-				_Notify(text.String());
+					english << "Exported " << count << " learned words: " << name;
+					chinese << "导出了 " << count << " 个学到的词：" << name;
+				} else {
+					english << "Couldn't write " << path.Path();
+					chinese << "没能写入 " << path.Path();
+				}
+				_Notify(UI(&fEngine.TraditionalTable(), english, chinese));
 				return;
 			}
 		}
@@ -712,7 +725,7 @@ PinyinMethod::_ShowSettings()
 {
 	if (!fSettings.IsValid()) {
 		SettingsWindow* window = new SettingsWindow(BMessenger(fLooper),
-			fEngine.GetOptions());
+			fEngine.GetOptions(), &fEngine.TraditionalTable());
 		fSettings = BMessenger(window);
 		window->Show();
 	}
@@ -741,9 +754,15 @@ PinyinMethod::_UpdateMenu()
 {
 	BMenu* menu = new BMenu("海酷拼音");
 	const haikupinyin::Options& options = fEngine.GetOptions();
+	// In the system's language (SettingsWindow.h).
+	const haikupinyin::Converter* traditional = &fEngine.TraditionalTable();
+	auto shown = [traditional](const char* english, const char* simplified) {
+		return UI(traditional, english, simplified);
+	};
 
 	BMenuItem* item = new BMenuItem(
-		fEngine.Chinese() ? "中文 (Shift 切换)" : "English (Shift 切换)",
+		fEngine.Chinese() ? shown("Chinese (Shift switches)", "中文 (Shift 切换)")
+			: shown("English (Shift switches)", "English (Shift 切换)"),
 		new BMessage(kMsgToggleChinese));
 	menu->AddItem(item);
 	menu->AddSeparatorItem();
@@ -751,7 +770,7 @@ PinyinMethod::_UpdateMenu()
 	for (const auto& layout : kLayouts) {
 		BMessage* message = new BMessage(kMsgSetLayout);
 		message->AddString("layout", layout.layout);
-		item = new BMenuItem(layout.label, message);
+		item = new BMenuItem(shown(layout.english, layout.label), message);
 		item->SetMarked(options.layout == layout.layout);
 		menu->AddItem(item);
 	}
@@ -759,13 +778,15 @@ PinyinMethod::_UpdateMenu()
 
 	// How shuangpin spells a, o and e.
 	if (options.layout != "full") {
-		static const char* const kVowels[] = {
-			"a o e:  aa oo ee", "a o e:  oa oo oe", "a o e:  单键",
+		static const char* const kVowels[][2] = {
+			{"a o e:  aa oo ee", "a o e:  aa oo ee"},
+			{"a o e:  oa oo oe", "a o e:  oa oo oe"},
+			{"a o e:  one key each", "a o e:  单键"},
 		};
 		for (int32 i = 0; i < 3; i++) {
 			BMessage* message = new BMessage(kMsgSetVowels);
 			message->AddInt32("vowels", i);
-			item = new BMenuItem(kVowels[i], message);
+			item = new BMenuItem(shown(kVowels[i][0], kVowels[i][1]), message);
 			item->SetMarked((int32)options.vowels == i);
 			menu->AddItem(item);
 		}
@@ -775,31 +796,34 @@ PinyinMethod::_UpdateMenu()
 	for (int32 i = 0; i < 2; i++) {
 		BMessage* message = new BMessage(kMsgSetScript);
 		message->AddInt32("script", i);
-		item = new BMenuItem(kScripts[i], message);
+		item = new BMenuItem(shown(kScripts[i][0], kScripts[i][1]), message);
 		item->SetMarked((int32)options.script == i);
 		menu->AddItem(item);
 	}
 	menu->AddSeparatorItem();
 
-	item = new BMenuItem("全角标点", new BMessage(kMsgTogglePunctuation));
+	item = new BMenuItem(shown("Full-width punctuation", "全角标点"),
+		new BMessage(kMsgTogglePunctuation));
 	item->SetMarked(options.fullwidthPunctuation);
 	menu->AddItem(item);
 
-	item = new BMenuItem("Emoji 候选", new BMessage(kMsgToggleEmoji));
+	item = new BMenuItem(shown("Emoji", "Emoji 候选"),
+		new BMessage(kMsgToggleEmoji));
 	item->SetMarked(options.emoji);
 	menu->AddItem(item);
 
 	static const struct {
 		const char* option;
 		const char* label;
+		const char* english;
 	} kToggles[] = {
-		{"english", "中英混输"},
-		{"cloud", "云候选 (Google)"},
+		{"english", "中英混输", "Mixed Chinese and English"},
+		{"cloud", "云候选 (Google)", "Cloud candidates (Google)"},
 	};
 	for (const auto& toggle : kToggles) {
 		BMessage* message = new BMessage(kMsgToggleOption);
 		message->AddString("option", toggle.option);
-		item = new BMenuItem(toggle.label, message);
+		item = new BMenuItem(shown(toggle.english, toggle.label), message);
 		BString option = toggle.option;
 		item->SetMarked(option == "english" ? options.english : options.cloud);
 		menu->AddItem(item);
@@ -809,7 +833,7 @@ PinyinMethod::_UpdateMenu()
 	for (const auto& group : kFuzzyGroups) {
 		BMessage* message = new BMessage(kMsgToggleFuzzy);
 		message->AddInt32("mask", (int32)group.mask);
-		item = new BMenuItem(group.label, message);
+		item = new BMenuItem(shown(group.english, group.label), message);
 		item->SetMarked((options.fuzzy & group.mask) == group.mask);
 		menu->AddItem(item);
 	}
@@ -820,9 +844,10 @@ PinyinMethod::_UpdateMenu()
 	for (int32 size : {5, 7, 9}) {
 		BMessage* message = new BMessage(kMsgSetPageSize);
 		message->AddInt32("size", size);
-		BString label;
-		label << "每页 " << size << " 个候选";
-		item = new BMenuItem(label.String(), message);
+		BString english, chinese;
+		english << size << " candidates per page";
+		chinese << "每页 " << size << " 个候选";
+		item = new BMenuItem(shown(english, chinese), message);
 		item->SetMarked(options.pageSize == size);
 		menu->AddItem(item);
 	}
@@ -830,12 +855,17 @@ PinyinMethod::_UpdateMenu()
 	menu->AddSeparatorItem();
 
 	// The custom phrases file, and the words it learned out and in.
-	menu->AddItem(new BMenuItem("自定义短语…", new BMessage(kMsgEditPhrases)));
-	menu->AddItem(new BMenuItem("导入词库…", new BMessage(kMsgShowImport)));
-	menu->AddItem(new BMenuItem("导出学到的词…", new BMessage(kMsgShowExport)));
-	menu->AddItem(new BMenuItem("打开词库文件夹", new BMessage(kMsgOpenFolder)));
+	menu->AddItem(new BMenuItem(shown("Custom phrases…", "自定义短语…"),
+		new BMessage(kMsgEditPhrases)));
+	menu->AddItem(new BMenuItem(shown("Import words…", "导入词库…"),
+		new BMessage(kMsgShowImport)));
+	menu->AddItem(new BMenuItem(shown("Export learned words…", "导出学到的词…"),
+		new BMessage(kMsgShowExport)));
+	menu->AddItem(new BMenuItem(shown("Open word list folder", "打开词库文件夹"),
+		new BMessage(kMsgOpenFolder)));
 	menu->AddSeparatorItem();
-	menu->AddItem(new BMenuItem("设置…", new BMessage(kMsgShowSettings)));
+	menu->AddItem(new BMenuItem(shown("Settings…", "设置…"),
+		new BMessage(kMsgShowSettings)));
 
 	// The add-on only keeps (and finally deletes) the latest menu.
 	SetMenu(menu, BMessenger(fLooper));
@@ -966,13 +996,19 @@ PinyinMethod::_ShowPanel(bool save)
 		panel = new BFilePanel(save ? B_SAVE_PANEL : B_OPEN_PANEL, &target,
 			NULL, B_FILE_NODE, false,
 			new BMessage(save ? kMsgExport : kMsgImport));
+		const haikupinyin::Converter* traditional = &fEngine.TraditionalTable();
 		if (panel->Window()->Lock()) {
 			panel->Window()->SetTitle(save
-				? "海酷拼音：导出学到的词" : "海酷拼音：导入词库");
+				? UI(traditional, "Haiku Pinyin: export learned words",
+					"海酷拼音：导出学到的词")
+				: UI(traditional, "Haiku Pinyin: import words",
+					"海酷拼音：导入词库"));
 			panel->Window()->Unlock();
 		}
-		if (save)
-			panel->SetSaveText("海酷拼音词库.txt");
+		if (save) {
+			panel->SetSaveText(UI(traditional, "Haiku Pinyin words.txt",
+				"海酷拼音词库.txt"));
+		}
 	}
 	panel->Show();
 	// In front of the application that had the focus, not behind it.
@@ -987,8 +1023,9 @@ void
 PinyinMethod::_Notify(const char* text)
 {
 	BNotification notification(B_INFORMATION_NOTIFICATION);
-	notification.SetGroup("海酷拼音");
-	notification.SetTitle("词库");
+	const haikupinyin::Converter* traditional = &fEngine.TraditionalTable();
+	notification.SetGroup(UI(traditional, "Haiku Pinyin", "海酷拼音"));
+	notification.SetTitle(UI(traditional, "Word lists", "词库"));
 	notification.SetContent(text);
 	notification.Send();
 }

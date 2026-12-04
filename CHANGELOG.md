@@ -7,6 +7,12 @@ to the version.
 
 ## Unreleased
 
+- **Menus and settings in your system's language, on Linux and Haiku
+  too.** As on the Mac: English unless the system is in Chinese; then
+  简体, or 繁體 for Chinese as written in Taiwan, Hong Kong and Macau. The
+  input method's menu, its settings window, the 词库 dialogs and its
+  messages all follow it. Until now Linux's menus and Haiku's menu and
+  settings window were always in simplified Chinese.
 - **The full menu with Fcitx5.** On Fcitx5 desktops (CuteFish, KDE and
   others) the input method's menu had only 中/英 and 词库. It now has
   everything the GNOME (IBus) menu has: 全拼 or a 双拼 layout, how 双拼

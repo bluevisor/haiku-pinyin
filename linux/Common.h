@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../engine/Engine.h"
+#include "../engine/UIText.h"
 
 // ~/.config/haiku-pinyin ($XDG_CONFIG_HOME), made if it's missing.
 std::string ConfigDirectory();
@@ -30,3 +31,12 @@ std::vector<std::string> DataDirectories();
 // PhrasesPath(), which the engine reads again as a composition starts when
 // it changed.
 bool LoadData(haikupinyin::Engine* engine, std::string* error);
+
+// The language of the menus, windows and messages: the session's, as on the
+// Mac, whatever 简 / 繁 typing is set to. As gettext reads it: the locale
+// from LC_ALL, LC_MESSAGES or LANG, then LANGUAGE's first choice unless the
+// locale is C.
+haikupinyin::UILanguage SessionUILanguage();
+// Words in it: the English, or the simplified Chinese, or that through
+// s2t.txt from the first data directory that has it, read the first time.
+std::string UI(const char* english, const char* simplified);

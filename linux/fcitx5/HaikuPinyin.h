@@ -25,6 +25,7 @@
 
 #include "../../engine/Engine.h"
 #include "../Cloud.h"
+#include "../Common.h"
 #include "../Words.h"
 
 
@@ -42,31 +43,35 @@ FCITX_CONFIG_ENUM_NAME(VowelsChoice, "aa oo ee", "oa oo oe", "a o e 单键");
 enum class ScriptChoice { kSimplified, kTraditional };
 FCITX_CONFIG_ENUM_NAME(ScriptChoice, "简体中文", "繁體中文");
 
-// The defaults are the engine's.
+// The defaults are the engine's. The options' names are in the session's
+// language (UI()); the choices' names are the values saved, so they stay.
 FCITX_CONFIGURATION(HaikuPinyinConfig,
-	fcitx::Option<LayoutChoice> layout{this, "Layout", "全拼 / 双拼",
+	fcitx::Option<LayoutChoice> layout{this, "Layout", UI("Typing scheme", "全拼 / 双拼"),
 		LayoutChoice::kFull};
-	fcitx::Option<VowelsChoice> vowels{this, "Vowels", "双拼 a o e",
+	fcitx::Option<VowelsChoice> vowels{this, "Vowels", UI("Shuangpin a o e", "双拼 a o e"),
 		VowelsChoice(haikupinyin::Options().vowels)};
-	fcitx::Option<ScriptChoice> script{this, "Script", "简体 / 繁體",
+	fcitx::Option<ScriptChoice> script{this, "Script", UI("Characters", "简体 / 繁體"),
 		ScriptChoice::kSimplified};
 	fcitx::Option<int, fcitx::IntConstrain> pageSize{this, "PageSize",
-		"每页候选数", haikupinyin::Options().pageSize,
+		UI("Candidates per page", "每页候选数"), haikupinyin::Options().pageSize,
 		fcitx::IntConstrain(3, 10)};
-	fcitx::Option<bool> fullwidth{this, "Fullwidth", "全角标点",
+	fcitx::Option<bool> fullwidth{this, "Fullwidth", UI("Full-width punctuation", "全角标点"),
 		haikupinyin::Options().fullwidthPunctuation};
-	fcitx::Option<bool> emoji{this, "Emoji", "Emoji 候选",
+	fcitx::Option<bool> emoji{this, "Emoji", UI("Emoji", "Emoji 候选"),
 		haikupinyin::Options().emoji};
-	fcitx::Option<bool> english{this, "English", "中英混输",
+	fcitx::Option<bool> english{this, "English", UI("Mixed Chinese and English", "中英混输"),
 		haikupinyin::Options().english};
-	fcitx::Option<bool> cloud{this, "Cloud", "云候选 (Google)",
+	fcitx::Option<bool> cloud{this, "Cloud", UI("Cloud candidates (Google)", "云候选 (Google)"),
 		haikupinyin::Options().cloud};
 	fcitx::Option<bool> fuzzyRetroflex{this, "FuzzyRetroflex",
-		"模糊音  z=zh  c=ch  s=sh", false};
+		UI("Fuzzy pinyin  z=zh  c=ch  s=sh",
+			"模糊音  z=zh  c=ch  s=sh"), false};
 	fcitx::Option<bool> fuzzyNasal{this, "FuzzyNasal",
-		"模糊音  an=ang  en=eng  in=ing", false};
+		UI("Fuzzy pinyin  an=ang  en=eng  in=ing",
+			"模糊音  an=ang  en=eng  in=ing"), false};
 	fcitx::Option<bool> fuzzyInitials{this, "FuzzyInitials",
-		"模糊音  n=l  f=h  r=l", false};
+		UI("Fuzzy pinyin  n=l  f=h  r=l",
+			"模糊音  n=l  f=h  r=l"), false};
 );
 
 
