@@ -5,7 +5,7 @@ as changes merge; at release, `tools/release-notes.sh` turns that section
 into the GitHub release notes and the Mac updater's feed, and it's renamed
 to the version.
 
-## Unreleased
+## 0.1.51 — 2026-12-03
 
 - **Menus and settings in your system's language, on Linux and Haiku
   too.** As on the Mac: English unless the system is in Chinese; then
