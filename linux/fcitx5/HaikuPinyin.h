@@ -17,6 +17,7 @@
 #include <fcitx/menu.h>
 
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <set>
 #include <string>
@@ -70,6 +71,39 @@ FCITX_CONFIGURATION(HaikuPinyinConfig,
 
 
 class HaikuPinyinEngine;
+
+// A tray-menu item whose label and check mark follow the settings as they
+// are when the menu opens (Fcitx5 asks each time it builds the menu).
+class LiveAction : public fcitx::Action {
+public:
+	LiveAction(std::function<std::string()> text,
+		std::function<bool()> checked,
+		std::function<void()> activated)
+		:
+		fText(std::move(text)),
+		fChecked(std::move(checked)),
+		fActivated(std::move(activated))
+	{
+		setCheckable(fChecked != nullptr);
+	}
+
+	std::string shortText(fcitx::InputContext*) const override { return fText(); }
+	std::string icon(fcitx::InputContext*) const override { return ""; }
+	bool isChecked(fcitx::InputContext*) const override
+	{
+		return fChecked != nullptr && fChecked();
+	}
+	void activate(fcitx::InputContext*) override
+	{
+		if (fActivated)
+			fActivated();
+	}
+
+private:
+	std::function<std::string()> fText;
+	std::function<bool()> fChecked;
+	std::function<void()> fActivated;
+};
 
 // 中 / 英 in the status area and the tray menu.
 class ModeAction : public fcitx::Action {
@@ -125,6 +159,13 @@ private:
 	void _ShowCandidates(fcitx::InputContext* context);
 	void _Clear(fcitx::InputContext* context);
 	void _AskCloud();
+	haikupinyin::Options _Options() const;
+	void _ChangeOptions(const std::function<void(haikupinyin::Options&)>& edit);
+	void _BuildMenus();
+	LiveAction* _NewItem(const std::string& name, std::function<std::string()> text,
+		std::function<bool()> checked, std::function<void()> activated);
+	LiveAction* _NewSubmenu(const std::string& name,
+		std::function<std::string()> text);
 
 	fcitx::Instance* fInstance;
 	haikupinyin::Engine fEngine;
@@ -143,10 +184,11 @@ private:
 	// After the dispatcher: their threads hand work to it, so they go first.
 	Cloud fCloud;
 	WordsMenu fWords;
-	// 词库 in the status area: custom phrases, import, export.
-	std::vector<std::unique_ptr<fcitx::SimpleAction>> fWordsItems;
-	fcitx::Menu fWordsMenu;
-	fcitx::SimpleAction fWordsAction;
+	// The tray menu after 中 / 英, as the IBus engine's (../Settings.cpp):
+	// layout, 双拼 a o e, script, options, page size, 词库, 设置….
+	std::vector<std::unique_ptr<LiveAction>> fItems;
+	std::vector<std::unique_ptr<fcitx::Menu>> fMenus;
+	std::vector<LiveAction*> fTopItems;	// in the status area, in order
 };
 
 

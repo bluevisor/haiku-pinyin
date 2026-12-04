@@ -4,6 +4,7 @@
 
 #include <fcitx-utils/key.h>
 #include <fcitx-utils/log.h>
+#include <fcitx-utils/misc.h>
 #include <fcitx-utils/textformatflags.h>
 #include <fcitx/addonmanager.h>
 #include <fcitx/candidatelist.h>
@@ -12,6 +13,7 @@
 #include <fcitx/text.h>
 #include <fcitx/userinterfacemanager.h>
 
+#include <iterator>
 #include <memory>
 #include <vector>
 
@@ -28,6 +30,32 @@ static const char* const kLayouts[] = {
 
 static const unsigned kFuzzyInitials = haikupinyin::kFuzzyNL
 	| haikupinyin::kFuzzyFH | haikupinyin::kFuzzyRL;
+
+// The tray menu's labels: the IBus engine's (../Settings.cpp).
+static const char* const kLayoutLabels[] = {
+	"全拼", "双拼 · 拼音加加", "双拼 · 小鹤", "双拼 · 自然码", "双拼 · 微软",
+	"双拼 · 智能ABC",
+};
+static const char* const kScriptLabels[] = { "简体中文", "繁體中文" };
+static const char* const kVowelLabels[] = {
+	"双拼 a o e: aa oo ee", "双拼 a o e: oa oo oe", "双拼 a o e: a o e 单键",
+};
+static const struct {
+	unsigned mask;
+	const char* key;
+	const char* label;
+} kFuzzyGroups[] = {
+	{haikupinyin::kFuzzyRetroflex, "retroflex", "模糊音  z=zh  c=ch  s=sh"},
+	{haikupinyin::kFuzzyNasal, "nasal", "模糊音  an=ang  en=eng  in=ing"},
+	{kFuzzyInitials, "initials", "模糊音  n=l  f=h  r=l"},
+};
+static const int kPageSizes[] = {5, 7, 9};
+
+static std::string
+PageLabel(int size)
+{
+	return "每页 " + std::to_string(size) + " 个候选";
+}
 
 
 static void
@@ -217,23 +245,9 @@ HaikuPinyinEngine::HaikuPinyinEngine(fcitx::Instance* instance)
 {
 	ReadSettings(&fSavedOptions, &fSavedChinese);
 	ConfigFromOptions(fSavedOptions, &fConfig);
-	fcitx::UserInterfaceManager& ui = fInstance->userInterfaceManager();
-	ui.registerAction("haiku-pinyin-mode", &fModeAction);
-	for (const WordsItem& item : kWordsItems) {
-		auto action = std::make_unique<fcitx::SimpleAction>();
-		action->setShortText(item.label);
-		std::string key = item.key;
-		action->connect<fcitx::SimpleAction::Activated>(
-			[this, key](fcitx::InputContext*) { fWords.Activate(key); });
-		ui.registerAction("haiku-pinyin-" + key, action.get());
-		fWordsMenu.addAction(action.get());
-		fWordsItems.push_back(std::move(action));
-	}
-	fWordsAction.setShortText(kWordsLabel);
-	fWordsAction.setLongText("词库：自定义短语、导入、导出");
-	fWordsAction.setIcon("accessories-dictionary");
-	fWordsAction.setMenu(&fWordsMenu);
-	ui.registerAction("haiku-pinyin-words", &fWordsAction);
+	fInstance->userInterfaceManager().registerAction("haiku-pinyin-mode",
+		&fModeAction);
+	_BuildMenus();
 	fDispatcher.attach(&fInstance->eventLoop());
 	// Load the dictionaries now rather than on the first key.
 	_EnsureLoaded();
@@ -527,8 +541,8 @@ HaikuPinyinEngine::activate(const fcitx::InputMethodEntry&,
 	_Claim(context);
 	context->statusArea().addAction(fcitx::StatusGroup::InputMethod,
 		&fModeAction);
-	context->statusArea().addAction(fcitx::StatusGroup::InputMethod,
-		&fWordsAction);
+	for (LiveAction* item : fTopItems)
+		context->statusArea().addAction(fcitx::StatusGroup::InputMethod, item);
 }
 
 
@@ -589,6 +603,178 @@ HaikuPinyinEngine::PanelKey(fcitx::InputContext* context, Key key)
 		return;
 	fEngine.ProcessKey(key, 0, 0);
 	_ShowCandidates(context);
+}
+
+
+// #pragma mark - the tray menu
+
+
+LiveAction*
+HaikuPinyinEngine::_NewItem(const std::string& name,
+	std::function<std::string()> text, std::function<bool()> checked,
+	std::function<void()> activated)
+{
+	fItems.push_back(std::make_unique<LiveAction>(std::move(text),
+		std::move(checked), std::move(activated)));
+	LiveAction* item = fItems.back().get();
+	fInstance->userInterfaceManager().registerAction("haiku-pinyin-" + name, item);
+	return item;
+}
+
+
+LiveAction*
+HaikuPinyinEngine::_NewSubmenu(const std::string& name,
+	std::function<std::string()> text)
+{
+	LiveAction* item = _NewItem(name, std::move(text), nullptr, nullptr);
+	fMenus.push_back(std::make_unique<fcitx::Menu>());
+	item->setMenu(fMenus.back().get());
+	fTopItems.push_back(item);
+	return item;
+}
+
+
+// The same items as the IBus engine's menu. Labels and check marks are read
+// when the menu opens, so a change made in Configure shows here too.
+void
+HaikuPinyinEngine::_BuildMenus()
+{
+	LiveAction* layout = _NewSubmenu("layout", [this]() {
+		std::string current = _Options().layout;
+		for (size_t i = 0; i < std::size(kLayouts); i++) {
+			if (current == kLayouts[i])
+				return std::string(kLayoutLabels[i]);
+		}
+		return std::string(kLayoutLabels[0]);
+	});
+	for (size_t i = 0; i < std::size(kLayouts); i++) {
+		std::string name = kLayouts[i];
+		layout->menu()->addAction(_NewItem("layout." + name,
+			[i]() { return std::string(kLayoutLabels[i]); },
+			[this, name]() { return _Options().layout == name; },
+			[this, name]() {
+				_ChangeOptions([&](haikupinyin::Options& o) { o.layout = name; });
+			}));
+	}
+
+	LiveAction* vowels = _NewSubmenu("vowels",
+		[this]() { return std::string(kVowelLabels[int(_Options().vowels)]); });
+	for (int i = 0; i < 3; i++) {
+		vowels->menu()->addAction(_NewItem("vowels." + std::to_string(i),
+			[i]() { return std::string(kVowelLabels[i]); },
+			[this, i]() { return int(_Options().vowels) == i; },
+			[this, i]() {
+				_ChangeOptions([&](haikupinyin::Options& o) {
+					o.vowels = haikupinyin::Vowels(i);
+				});
+			}));
+	}
+
+	LiveAction* script = _NewSubmenu("script", [this]() {
+		return std::string(kScriptLabels[
+			_Options().script == haikupinyin::Script::kSimplified ? 0 : 1]);
+	});
+	for (int i = 0; i < 2; i++) {
+		haikupinyin::Script value = i == 0 ? haikupinyin::Script::kSimplified
+			: haikupinyin::Script::kTraditional;
+		script->menu()->addAction(_NewItem("script." + std::to_string(i),
+			[i]() { return std::string(kScriptLabels[i]); },
+			[this, value]() { return _Options().script == value; },
+			[this, value]() {
+				_ChangeOptions([&](haikupinyin::Options& o) { o.script = value; });
+			}));
+	}
+
+	LiveAction* options = _NewSubmenu("options",
+		[]() { return std::string("选项"); });
+	struct Toggle {
+		const char* key;
+		const char* label;
+		bool haikupinyin::Options::*field;
+	};
+	static const Toggle kToggles[] = {
+		{"fullwidth", "全角标点", &haikupinyin::Options::fullwidthPunctuation},
+		{"emoji", "Emoji 候选", &haikupinyin::Options::emoji},
+		{"english", "中英混输", &haikupinyin::Options::english},
+		{"cloud", "云候选 (Google)", &haikupinyin::Options::cloud},
+	};
+	for (const Toggle& toggle : kToggles) {
+		auto field = toggle.field;
+		std::string label = toggle.label;
+		options->menu()->addAction(_NewItem(toggle.key,
+			[label]() { return label; },
+			[this, field]() { return _Options().*field; },
+			[this, field]() {
+				_ChangeOptions([&](haikupinyin::Options& o) { o.*field = !(o.*field); });
+			}));
+	}
+	for (const auto& group : kFuzzyGroups) {
+		unsigned mask = group.mask;
+		std::string label = group.label;
+		options->menu()->addAction(_NewItem(std::string("fuzzy.") + group.key,
+			[label]() { return label; },
+			[this, mask]() { return (_Options().fuzzy & mask) == mask; },
+			[this, mask]() {
+				_ChangeOptions([&](haikupinyin::Options& o) {
+					// All of the group on, or all of it off.
+					if ((o.fuzzy & mask) == mask)
+						o.fuzzy &= ~mask;
+					else
+						o.fuzzy |= mask;
+				});
+			}));
+	}
+
+	LiveAction* page = _NewSubmenu("page",
+		[this]() { return PageLabel(_Options().pageSize); });
+	for (int size : kPageSizes) {
+		page->menu()->addAction(_NewItem("page." + std::to_string(size),
+			[size]() { return PageLabel(size); },
+			[this, size]() { return _Options().pageSize == size; },
+			[this, size]() {
+				_ChangeOptions([&](haikupinyin::Options& o) { o.pageSize = size; });
+			}));
+	}
+
+	LiveAction* words = _NewSubmenu("words",
+		[]() { return std::string(kWordsLabel); });
+	for (const WordsItem& item : kWordsItems) {
+		std::string key = item.key;
+		std::string label = item.label;
+		words->menu()->addAction(_NewItem(key, [label]() { return label; },
+			nullptr, [this, key]() { fWords.Activate(key); }));
+	}
+
+	// This input method's page of Fcitx5's settings, which has every option.
+	fTopItems.push_back(_NewItem("setup", []() { return std::string("设置…"); },
+		nullptr, []() {
+			// fcitx5-config-qt opens straight at the page; KDE's
+			// fcitx5-configtool (the KCM) is the fallback.
+			fcitx::startProcess({"sh", "-c",
+				"fcitx5-config-qt fcitx://config/inputmethod/haiku-pinyin"
+				" || fcitx5-configtool"});
+		}));
+}
+
+
+haikupinyin::Options
+HaikuPinyinEngine::_Options() const
+{
+	return fLoaded ? fEngine.GetOptions() : fSavedOptions;
+}
+
+
+// A choice from the tray menu: used now, saved, and shown in Configure.
+void
+HaikuPinyinEngine::_ChangeOptions(
+	const std::function<void(haikupinyin::Options&)>& edit)
+{
+	haikupinyin::Options options = _Options();
+	edit(options);
+	_Apply(options);
+	WriteSettings(_Options(), Chinese());
+	if (fcitx::InputContext* context = fInstance->mostRecentInputContext())
+		context->updateUserInterface(fcitx::UserInterfaceComponent::StatusArea);
 }
 
 
