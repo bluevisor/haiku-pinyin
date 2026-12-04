@@ -31,30 +31,50 @@ static const char* const kLayouts[] = {
 static const unsigned kFuzzyInitials = haikupinyin::kFuzzyNL
 	| haikupinyin::kFuzzyFH | haikupinyin::kFuzzyRL;
 
-// The tray menu's labels: the IBus engine's (../Settings.cpp).
-static const char* const kLayoutLabels[] = {
-	"全拼", "双拼 · 拼音加加", "双拼 · 小鹤", "双拼 · 自然码", "双拼 · 微软",
-	"双拼 · 智能ABC",
+// The tray menu's labels, the IBus engine's (../Settings.cpp): English, then
+// Chinese, shown with UI() in the session's language.
+struct Label {
+	const char* english;
+	const char* chinese;
+
+	std::string Shown() const { return UI(english, chinese); }
 };
-static const char* const kScriptLabels[] = { "简体中文", "繁體中文" };
-static const char* const kVowelLabels[] = {
-	"双拼 a o e: aa oo ee", "双拼 a o e: oa oo oe", "双拼 a o e: a o e 单键",
+static const Label kLayoutLabels[] = {
+	{"Full pinyin", "全拼"},
+	{"Shuangpin · Pinyin Jiajia", "双拼 · 拼音加加"},
+	{"Shuangpin · Xiaohe", "双拼 · 小鹤"},
+	{"Shuangpin · Ziranma", "双拼 · 自然码"},
+	{"Shuangpin · Microsoft", "双拼 · 微软"},
+	{"Shuangpin · Intelligent ABC", "双拼 · 智能ABC"},
+};
+static const Label kScriptLabels[] = {
+	{"Simplified Chinese", "简体中文"},
+	{"Traditional Chinese", "繁體中文"},
+};
+static const Label kVowelLabels[] = {
+	{"Shuangpin a o e: aa oo ee", "双拼 a o e: aa oo ee"},
+	{"Shuangpin a o e: oa oo oe", "双拼 a o e: oa oo oe"},
+	{"Shuangpin a o e: one key each", "双拼 a o e: a o e 单键"},
 };
 static const struct {
 	unsigned mask;
 	const char* key;
-	const char* label;
+	Label label;
 } kFuzzyGroups[] = {
-	{haikupinyin::kFuzzyRetroflex, "retroflex", "模糊音  z=zh  c=ch  s=sh"},
-	{haikupinyin::kFuzzyNasal, "nasal", "模糊音  an=ang  en=eng  in=ing"},
-	{kFuzzyInitials, "initials", "模糊音  n=l  f=h  r=l"},
+	{haikupinyin::kFuzzyRetroflex, "retroflex",
+		{"Fuzzy pinyin  z=zh  c=ch  s=sh", "模糊音  z=zh  c=ch  s=sh"}},
+	{haikupinyin::kFuzzyNasal, "nasal",
+		{"Fuzzy pinyin  an=ang  en=eng  in=ing", "模糊音  an=ang  en=eng  in=ing"}},
+	{kFuzzyInitials, "initials",
+		{"Fuzzy pinyin  n=l  f=h  r=l", "模糊音  n=l  f=h  r=l"}},
 };
 static const int kPageSizes[] = {5, 7, 9};
 
 static std::string
 PageLabel(int size)
 {
-	return "每页 " + std::to_string(size) + " 个候选";
+	return UI((std::to_string(size) + " candidates per page").c_str(),
+		("每页 " + std::to_string(size) + " 个候选").c_str());
 }
 
 
@@ -208,7 +228,8 @@ ModeAction::shortText(fcitx::InputContext*) const
 std::string
 ModeAction::longText(fcitx::InputContext*) const
 {
-	return fEngine->Chinese() ? "中文 (Shift 切换)" : "English (Shift 切换)";
+	return fEngine->Chinese() ? UI("Chinese (Shift switches)", "中文 (Shift 切换)")
+		: UI("English (Shift switches)", "English (Shift 切换)");
 }
 
 
@@ -574,7 +595,7 @@ HaikuPinyinEngine::reset(const fcitx::InputMethodEntry&,
 std::string
 HaikuPinyinEngine::subMode(const fcitx::InputMethodEntry&, fcitx::InputContext&)
 {
-	return Chinese() ? "中文" : "English";
+	return Chinese() ? UI("Chinese", "中文") : std::string("English");
 }
 
 
@@ -643,14 +664,14 @@ HaikuPinyinEngine::_BuildMenus()
 		std::string current = _Options().layout;
 		for (size_t i = 0; i < std::size(kLayouts); i++) {
 			if (current == kLayouts[i])
-				return std::string(kLayoutLabels[i]);
+				return kLayoutLabels[i].Shown();
 		}
-		return std::string(kLayoutLabels[0]);
+		return kLayoutLabels[0].Shown();
 	});
 	for (size_t i = 0; i < std::size(kLayouts); i++) {
 		std::string name = kLayouts[i];
 		layout->menu()->addAction(_NewItem("layout." + name,
-			[i]() { return std::string(kLayoutLabels[i]); },
+			[i]() { return kLayoutLabels[i].Shown(); },
 			[this, name]() { return _Options().layout == name; },
 			[this, name]() {
 				_ChangeOptions([&](haikupinyin::Options& o) { o.layout = name; });
@@ -658,10 +679,10 @@ HaikuPinyinEngine::_BuildMenus()
 	}
 
 	LiveAction* vowels = _NewSubmenu("vowels",
-		[this]() { return std::string(kVowelLabels[int(_Options().vowels)]); });
+		[this]() { return kVowelLabels[int(_Options().vowels)].Shown(); });
 	for (int i = 0; i < 3; i++) {
 		vowels->menu()->addAction(_NewItem("vowels." + std::to_string(i),
-			[i]() { return std::string(kVowelLabels[i]); },
+			[i]() { return kVowelLabels[i].Shown(); },
 			[this, i]() { return int(_Options().vowels) == i; },
 			[this, i]() {
 				_ChangeOptions([&](haikupinyin::Options& o) {
@@ -671,14 +692,14 @@ HaikuPinyinEngine::_BuildMenus()
 	}
 
 	LiveAction* script = _NewSubmenu("script", [this]() {
-		return std::string(kScriptLabels[
-			_Options().script == haikupinyin::Script::kSimplified ? 0 : 1]);
+		return kScriptLabels[
+			_Options().script == haikupinyin::Script::kSimplified ? 0 : 1].Shown();
 	});
 	for (int i = 0; i < 2; i++) {
 		haikupinyin::Script value = i == 0 ? haikupinyin::Script::kSimplified
 			: haikupinyin::Script::kTraditional;
 		script->menu()->addAction(_NewItem("script." + std::to_string(i),
-			[i]() { return std::string(kScriptLabels[i]); },
+			[i]() { return kScriptLabels[i].Shown(); },
 			[this, value]() { return _Options().script == value; },
 			[this, value]() {
 				_ChangeOptions([&](haikupinyin::Options& o) { o.script = value; });
@@ -686,21 +707,24 @@ HaikuPinyinEngine::_BuildMenus()
 	}
 
 	LiveAction* options = _NewSubmenu("options",
-		[]() { return std::string("选项"); });
+		[]() { return UI("Options", "选项"); });
 	struct Toggle {
 		const char* key;
-		const char* label;
+		Label label;
 		bool haikupinyin::Options::*field;
 	};
 	static const Toggle kToggles[] = {
-		{"fullwidth", "全角标点", &haikupinyin::Options::fullwidthPunctuation},
-		{"emoji", "Emoji 候选", &haikupinyin::Options::emoji},
-		{"english", "中英混输", &haikupinyin::Options::english},
-		{"cloud", "云候选 (Google)", &haikupinyin::Options::cloud},
+		{"fullwidth", {"Full-width punctuation", "全角标点"},
+			&haikupinyin::Options::fullwidthPunctuation},
+		{"emoji", {"Emoji", "Emoji 候选"}, &haikupinyin::Options::emoji},
+		{"english", {"Mixed Chinese and English", "中英混输"},
+			&haikupinyin::Options::english},
+		{"cloud", {"Cloud candidates (Google)", "云候选 (Google)"},
+			&haikupinyin::Options::cloud},
 	};
 	for (const Toggle& toggle : kToggles) {
 		auto field = toggle.field;
-		std::string label = toggle.label;
+		std::string label = toggle.label.Shown();
 		options->menu()->addAction(_NewItem(toggle.key,
 			[label]() { return label; },
 			[this, field]() { return _Options().*field; },
@@ -710,7 +734,7 @@ HaikuPinyinEngine::_BuildMenus()
 	}
 	for (const auto& group : kFuzzyGroups) {
 		unsigned mask = group.mask;
-		std::string label = group.label;
+		std::string label = group.label.Shown();
 		options->menu()->addAction(_NewItem(std::string("fuzzy.") + group.key,
 			[label]() { return label; },
 			[this, mask]() { return (_Options().fuzzy & mask) == mask; },
@@ -737,16 +761,16 @@ HaikuPinyinEngine::_BuildMenus()
 	}
 
 	LiveAction* words = _NewSubmenu("words",
-		[]() { return std::string(kWordsLabel); });
+		[]() { return UI(kWordsMenu.english, kWordsMenu.label); });
 	for (const WordsItem& item : kWordsItems) {
 		std::string key = item.key;
-		std::string label = item.label;
+		std::string label = UI(item.english, item.label);
 		words->menu()->addAction(_NewItem(key, [label]() { return label; },
 			nullptr, [this, key]() { fWords.Activate(key); }));
 	}
 
 	// This input method's page of Fcitx5's settings, which has every option.
-	fTopItems.push_back(_NewItem("setup", []() { return std::string("设置…"); },
+	fTopItems.push_back(_NewItem("setup", []() { return UI("Settings…", "设置…"); },
 		nullptr, []() {
 			// fcitx5-config-qt opens straight at the page; KDE's
 			// fcitx5-configtool (the KCM) is the fallback.

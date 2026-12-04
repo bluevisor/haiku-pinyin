@@ -4,6 +4,8 @@
 
 #include "Words.h"
 
+#include "Common.h"
+
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
@@ -18,16 +20,12 @@
 extern char** environ;
 
 const WordsItem kWordsItems[4] = {
-	{"words.phrases", "自定义短语…"},
-	{"words.import", "导入词库…"},
-	{"words.export", "导出学到的词…"},
-	{"words.folder", "打开词库文件夹"},
+	{"words.phrases", "自定义短语…", "Custom phrases…"},
+	{"words.import", "导入词库…", "Import words…"},
+	{"words.export", "导出学到的词…", "Export learned words…"},
+	{"words.folder", "打开词库文件夹", "Open word list folder"},
 };
-const char* const kWordsLabel = "词库";
-
-static const char* const kImportTitle
-	= "导入词库：海酷拼音、Rime、搜狗，或 Mac 的文本替换";
-static const char* const kExportTitle = "导出学到的词";
+const WordsItem kWordsMenu = {"words", "词库", "Word lists"};
 
 
 static bool
@@ -107,16 +105,17 @@ Open(const std::string& path)
 static void
 Tell(const std::string& message)
 {
+	std::string name = UI("Haiku Pinyin", "海酷拼音");
 	if (OnPath("notify-send")
-		&& Run({"notify-send", "-a", "海酷拼音", "海酷拼音", message})) {
+		&& Run({"notify-send", "-a", name, name, message})) {
 		return;
 	}
-	if (OnPath("zenity") && Run({"zenity", "--info", "--title=海酷拼音",
+	if (OnPath("zenity") && Run({"zenity", "--info", "--title=" + name,
 			"--no-markup", "--text=" + message})) {
 		return;
 	}
 	if (OnPath("kdialog")
-		&& Run({"kdialog", "--title", "海酷拼音", "--msgbox", message})) {
+		&& Run({"kdialog", "--title", name, "--msgbox", message})) {
 		return;
 	}
 	fprintf(stderr, "Haiku Pinyin: %s\n", message.c_str());
@@ -134,7 +133,8 @@ Folder(const haikupinyin::Engine& engine)
 static void
 Import(haikupinyin::Engine& engine, const std::string& path)
 {
-	Tell(engine.ImportWords(path).Summary());
+	haikupinyin::Engine::ImportResult result = engine.ImportWords(path);
+	Tell(UI(result.Summary(true).c_str(), result.Summary().c_str()));
 }
 
 
@@ -143,9 +143,11 @@ Export(haikupinyin::Engine& engine, const std::string& path)
 {
 	int count = 0;
 	if (engine.ExportWords(path, &count))
-		Tell("导出了 " + std::to_string(count) + " 个学到的词：" + path);
+		Tell(UI(("Exported " + std::to_string(count) + " learned words: "
+			+ path).c_str(), ("导出了 " + std::to_string(count)
+			+ " 个学到的词：" + path).c_str()));
 	else
-		Tell("没能写入 " + path);
+		Tell(UI("Couldn't write ", "没能写入 ") + path);
 }
 
 
@@ -188,7 +190,9 @@ WordsMenu::Activate(const std::string& key)
 	else if (!_Choose(key == "words.export")) {
 		// No dialog to ask with: the folder, and hpcli.
 		Open(Folder(*engine));
-		Tell("没有 zenity 或 kdialog，选不了文件。可以用 hpcli import / export。");
+		Tell(UI("There's no zenity or kdialog to choose a file with: "
+			"hpcli import and export can do it.",
+			"没有 zenity 或 kdialog，选不了文件。可以用 hpcli import / export。"));
 	}
 	return true;
 }
@@ -206,17 +210,21 @@ WordsMenu::_Choose(bool save)
 		fThread.join();	// the last one, done
 
 	const char* home = getenv("HOME");
-	std::string name = std::string(home != nullptr ? home : "") + "/海酷拼音词库.txt";
+	std::string name = std::string(home != nullptr ? home : "") + "/"
+		+ UI("Haiku Pinyin words.txt", "海酷拼音词库.txt");
+	std::string title = save ? UI("Export learned words", "导出学到的词")
+		: UI("Import words: Haiku Pinyin, Rime, Sogou, or the Mac's text "
+			"replacements", "导入词库：海酷拼音、Rime、搜狗，或 Mac 的文本替换");
 	std::vector<std::string> args;
 	if (OnPath("zenity")) {
 		args = {"zenity", "--file-selection"};
 		if (save) {
 			args.insert(args.end(), {"--save", "--confirm-overwrite",
-				"--filename=" + name, std::string("--title=") + kExportTitle});
+				"--filename=" + name, "--title=" + title});
 		} else
-			args.push_back(std::string("--title=") + kImportTitle);
+			args.push_back("--title=" + title);
 	} else if (OnPath("kdialog")) {
-		args = {"kdialog", "--title", save ? kExportTitle : kImportTitle};
+		args = {"kdialog", "--title", title};
 		if (save)
 			args.insert(args.end(), {"--getsavefilename", name});
 		else

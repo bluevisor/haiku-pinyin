@@ -12,13 +12,15 @@
 
 #include "../engine/Engine.h"
 
-// The menu's items, in order: key and label.
+// The menu's items, in order: key and label, in Chinese and in English
+// (shown with UI(), ../Common.h).
 struct WordsItem {
 	const char* key;
 	const char* label;
+	const char* english;
 };
 extern const WordsItem kWordsItems[4];
-extern const char* const kWordsLabel;	// the menu's own label
+extern const WordsItem kWordsMenu;	// the menu itself
 
 
 class WordsMenu {

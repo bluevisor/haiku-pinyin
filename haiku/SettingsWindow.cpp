@@ -11,6 +11,7 @@
 #include <FilePanel.h>
 #include <FindDirectory.h>
 #include <LayoutBuilder.h>
+#include <LocaleRoster.h>
 #include <MenuField.h>
 #include <MenuItem.h>
 #include <Path.h>
@@ -41,19 +42,25 @@ enum {
 static const struct {
 	const char* layout;
 	const char* label;
+	const char* english;
 } kLayouts[] = {
-	{"full", "全拼"},
-	{"pyjj", "双拼 · 拼音加加"},
-	{"xiaohe", "双拼 · 小鹤"},
-	{"ziranma", "双拼 · 自然码"},
-	{"mspy", "双拼 · 微软"},
-	{"abc", "双拼 · 智能ABC"},
+	{"full", "全拼", "Full pinyin"},
+	{"pyjj", "双拼 · 拼音加加", "Shuangpin · Pinyin Jiajia"},
+	{"xiaohe", "双拼 · 小鹤", "Shuangpin · Xiaohe"},
+	{"ziranma", "双拼 · 自然码", "Shuangpin · Ziranma"},
+	{"mspy", "双拼 · 微软", "Shuangpin · Microsoft"},
+	{"abc", "双拼 · 智能ABC", "Shuangpin · Intelligent ABC"},
 };
 
 // In the order of haikupinyin::Vowels.
-static const char* const kVowels[] = { "aa oo ee", "oa oo oe", "a o e 单键" };
+static const char* const kVowels[][2] = {
+	{"aa oo ee", "aa oo ee"}, {"oa oo oe", "oa oo oe"},
+	{"a o e, one key each", "a o e 单键"},
+};
 
-static const char* const kScripts[] = { "简体中文", "繁體中文" };
+static const char* const kScripts[][2] = {
+	{"Simplified Chinese", "简体中文"}, {"Traditional Chinese", "繁體中文"},
+};
 
 static const int32 kSmallestPage = 3;
 static const int32 kLargestPage = 10;
@@ -120,6 +127,29 @@ UserDictionary()
 }
 
 
+haikupinyin::UILanguage
+SystemUILanguage()
+{
+	static const haikupinyin::UILanguage sLanguage = []() {
+		BMessage languages;
+		const char* first = NULL;
+		if (BLocaleRoster::Default()->GetPreferredLanguages(&languages) == B_OK)
+			first = languages.GetString("language", 0, NULL);
+		return haikupinyin::UILanguageFor(first != NULL ? first : "en");
+	}();
+	return sLanguage;
+}
+
+
+BString
+UI(const haikupinyin::Converter* traditional, const char* english,
+	const char* simplified)
+{
+	return BString(haikupinyin::UIText(SystemUILanguage(), traditional,
+		english, simplified).c_str());
+}
+
+
 static BMenuField*
 PopUp(const char* name, const char* label)
 {
@@ -181,32 +211,37 @@ Box(const char* label, BView* contents)
 SettingsWindow::SettingsWindow(BMessenger method,
 	const haikupinyin::Options& options)
 	:
-	BWindow(BRect(0, 0, 100, 100), "海酷拼音设置", B_TITLED_WINDOW,
+	BWindow(BRect(0, 0, 100, 100),
+		UI(traditional, "Haiku Pinyin Settings", "海酷拼音设置"), B_TITLED_WINDOW,
 		B_NOT_RESIZABLE | B_NOT_ZOOMABLE | B_AUTO_UPDATE_SIZE_LIMITS
 			| B_ASYNCHRONOUS_CONTROLS | B_CLOSE_ON_ESCAPE),
 	fMethod(method),
+	fTraditional(traditional),
 	fOptions(options),
 	fSyncPanel(NULL)
 {
-	fLayout = PopUp("layout", "全拼 / 双拼:");
+	fLayout = PopUp("layout", _UI("Typing scheme:", "全拼 / 双拼:"));
 	for (const auto& layout : kLayouts)
-		AddChoice(fLayout, layout.label);
-	fVowels = PopUp("vowels", "双拼 a o e:");
-	for (const char* vowels : kVowels)
-		AddChoice(fVowels, vowels);
-	fScript = PopUp("script", "简体 / 繁體:");
-	for (const char* script : kScripts)
-		AddChoice(fScript, script);
-	fPageSize = PopUp("page", "每页候选数:");
+		AddChoice(fLayout, _UI(layout.english, layout.label));
+	fVowels = PopUp("vowels", _UI("Shuangpin a o e:", "双拼 a o e:"));
+	for (const auto& vowels : kVowels)
+		AddChoice(fVowels, _UI(vowels[0], vowels[1]));
+	fScript = PopUp("script", _UI("Characters:", "简体 / 繁體:"));
+	for (const auto& script : kScripts)
+		AddChoice(fScript, _UI(script[0], script[1]));
+	fPageSize = PopUp("page", _UI("Candidates per page:", "每页候选数:"));
 	for (int32 size = kSmallestPage; size <= kLargestPage; size++)
 		AddChoice(fPageSize, std::to_string(size).c_str());
 
-	fFullwidth = CheckBox("fullwidth", "全角标点");
-	fEmoji = CheckBox("emoji", "Emoji 候选");
-	fEnglish = CheckBox("english", "中英混输");
-	fCloud = CheckBox("cloud", "云候选 (Google)");
+	fFullwidth = CheckBox("fullwidth",
+		_UI("Full-width punctuation", "全角标点"));
+	fEmoji = CheckBox("emoji", _UI("Emoji", "Emoji 候选"));
+	fEnglish = CheckBox("english", _UI("Mixed Chinese and English", "中英混输"));
+	fCloud = CheckBox("cloud", _UI("Cloud candidates (Google)", "云候选 (Google)"));
 	BStringView* cloudNote = new BStringView("cloud note",
-		"把正在输入的拼音发给 Google 输入工具，不含已上屏的文字。");
+		_UI("Sends the pinyin being typed to Google Input Tools, never the "
+			"text already entered.",
+			"把正在输入的拼音发给 Google 输入工具，不含已上屏的文字。"));
 	BFont small(be_plain_font);
 	small.SetSize(small.Size() * 0.85f);
 	cloudNote->SetFont(&small);
@@ -243,10 +278,16 @@ SettingsWindow::SettingsWindow(BMessenger method,
 		.View();
 	BView* words = BLayoutBuilder::Group<>(B_VERTICAL, B_USE_SMALL_SPACING)
 		.SetInsets(B_USE_DEFAULT_SPACING)
-		.Add(MethodButton("phrases", "自定义短语…", kMsgEditPhrases, method))
-		.Add(MethodButton("import", "导入词库…", kMsgShowImport, method))
-		.Add(MethodButton("export", "导出学到的词…", kMsgShowExport, method))
-		.Add(MethodButton("folder", "打开词库文件夹", kMsgOpenFolder, method))
+		.Add(MethodButton("phrases", _UI("Custom phrases…", "自定义短语…"),
+			kMsgEditPhrases, method))
+		.Add(MethodButton("import", _UI("Import words…", "导入词库…"),
+			kMsgShowImport, method))
+		.Add(MethodButton("export",
+			_UI("Export learned words…", "导出学到的词…"), kMsgShowExport,
+			method))
+		.Add(MethodButton("folder",
+			_UI("Open word list folder", "打开词库文件夹"), kMsgOpenFolder,
+			method))
 		.View();
 
 	// Sync: the folder, two buttons, and what it means for privacy.
@@ -255,52 +296,61 @@ SettingsWindow::SettingsWindow(BMessenger method,
 	fSyncFolder->SetExplicitMinSize(BSize(be_plain_font->StringWidth("M") * 16,
 		B_SIZE_UNSET));
 	fSyncFolder->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
-	fSyncOff = new BButton("sync off", "关闭", new BMessage(kMsgSyncOff));
+	fSyncOff = new BButton("sync off", _UI("Turn off", "关闭"),
+		new BMessage(kMsgSyncOff));
 	BGroupLayout* syncNotes;
 	BView* sync = BLayoutBuilder::Group<>(B_VERTICAL, B_USE_SMALL_SPACING)
 		.SetInsets(B_USE_DEFAULT_SPACING)
 		.AddGroup(B_HORIZONTAL)
-			.Add(new BStringView("sync label", "同步文件夹:"))
+			.Add(new BStringView("sync label", _UI("Sync folder:", "同步文件夹:")))
 			.Add(fSyncFolder, 1.0f)
 			.Add(fSyncOff)
-			.Add(new BButton("sync choose", "选择…", new BMessage(kMsgChooseSync)))
+			.Add(new BButton("sync choose", _UI("Choose…", "选择…"),
+				new BMessage(kMsgChooseSync)))
 		.End()
 		.AddGroup(B_VERTICAL, 0)
 			.GetLayout(&syncNotes)
 		.End()
 		.View();
-	static const char* const kSyncNotes[] = {
-		"选一个你自己的同步工具（Dropbox、Syncthing、Nextcloud、网络共享）同步的文件夹，",
-		"学到的词和自定义短语就在你的几台电脑之间保持一致。每台电脑只写自己的文件。",
-		"这个文件夹里有你学到的词，能看到它的人都能读到。海酷拼音自己不上传任何东西。",
+	static const char* const kSyncNotes[][2] = {
+		{"Pick a folder your own sync tool syncs (Dropbox, Syncthing, "
+			"Nextcloud, a network share)",
+			"选一个你自己的同步工具（Dropbox、Syncthing、Nextcloud、网络共享）同步的文件夹，"},
+		{"to keep learned words and custom phrases alike on your computers. "
+			"Each one writes only its own files.",
+			"学到的词和自定义短语就在你的几台电脑之间保持一致。每台电脑只写自己的文件。"},
+		{"The folder holds the words it learned: whoever can see it can read "
+			"them. Haiku Pinyin itself sends nothing anywhere.",
+			"这个文件夹里有你学到的词，能看到它的人都能读到。海酷拼音自己不上传任何东西。"},
 	};
-	for (const char* line : kSyncNotes) {
-		BStringView* note = new BStringView("sync note", line);
+	for (const auto& line : kSyncNotes) {
+		BStringView* note = new BStringView("sync note", _UI(line[0], line[1]));
 		note->SetFont(&small);
 		syncNotes->AddView(note);
 	}
 
 	BString version;
-	version << "版本 " << HP_VERSION;
+	version << _UI("Version ", "版本 ") << HP_VERSION;
 	BLayoutBuilder::Group<>(this, B_VERTICAL)
 		.SetInsets(B_USE_WINDOW_SPACING)
 		.AddGroup(B_HORIZONTAL, B_USE_DEFAULT_SPACING, 1.0f)
 			.AddGroup(B_VERTICAL)
-				.Add(Box("输入", input))
-				.Add(Box("候选", candidates))
+				.Add(Box(_UI("Input", "输入"), input))
+				.Add(Box(_UI("Candidates", "候选"), candidates))
 				.AddGlue()
 			.End()
 			.AddGroup(B_VERTICAL)
-				.Add(Box("模糊音", fuzzy))
-				.Add(Box("词库", words))
+				.Add(Box(_UI("Fuzzy pinyin", "模糊音"), fuzzy))
+				.Add(Box(_UI("Word lists", "词库"), words))
 				.AddGlue()
 			.End()
 		.End()
-		.Add(Box("同步", sync))
+		.Add(Box(_UI("Sync", "同步"), sync))
 		.AddGroup(B_HORIZONTAL)
 			.Add(new BStringView("version", version.String()))
 			.AddGlue()
-			.Add(new BButton("report", "报告问题…", new BMessage(kMsgReport)))
+			.Add(new BButton("report", _UI("Report a problem…", "报告问题…"),
+				new BMessage(kMsgReport)))
 		.End();
 
 	_Show(options);
@@ -417,11 +467,19 @@ SettingsWindow::_Chosen() const
 }
 
 
+BString
+SettingsWindow::_UI(const char* english, const char* simplified) const
+{
+	return UI(fTraditional, english, simplified);
+}
+
+
 void
 SettingsWindow::_ShowSync()
 {
 	std::string folder = haikupinyin::ReadSyncSetting(UserDictionary());
-	fSyncFolder->SetText(folder.empty() ? "关闭" : folder.c_str());
+	fSyncFolder->SetText(folder.empty() ? _UI("Off", "关闭").String()
+		: folder.c_str());
 	fSyncOff->SetEnabled(!folder.empty());
 }
 
@@ -435,11 +493,12 @@ SettingsWindow::_ChooseSync()
 		fSyncPanel = new BFilePanel(B_OPEN_PANEL, &target, NULL,
 			B_DIRECTORY_NODE, false, new BMessage(kMsgSyncChosen));
 		if (fSyncPanel->Window()->Lock()) {
-			fSyncPanel->Window()->SetTitle("海酷拼音：选择同步文件夹");
+			fSyncPanel->Window()->SetTitle(_UI("Haiku Pinyin: choose a sync folder",
+				"海酷拼音：选择同步文件夹"));
 			fSyncPanel->Window()->Unlock();
 		}
-		fSyncPanel->SetButtonLabel(B_DEFAULT_BUTTON, "选择");
-		fSyncPanel->SetButtonLabel(B_CANCEL_BUTTON, "取消");
+		fSyncPanel->SetButtonLabel(B_DEFAULT_BUTTON, _UI("Choose", "选择"));
+		fSyncPanel->SetButtonLabel(B_CANCEL_BUTTON, _UI("Cancel", "取消"));
 	}
 	std::string folder = haikupinyin::ReadSyncSetting(UserDictionary());
 	if (!folder.empty())

@@ -189,3 +189,48 @@ LoadData(haikupinyin::Engine* engine, std::string* error)
 	}
 	return false;
 }
+
+
+haikupinyin::UILanguage
+SessionUILanguage()
+{
+	std::string locale;
+	for (const char* name : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+		const char* value = getenv(name);
+		if (value != nullptr && value[0] != '\0') {
+			locale = value;
+			break;
+		}
+	}
+	if (locale.empty() || locale == "C" || locale.compare(0, 2, "C.") == 0
+			|| locale == "POSIX") {
+		return haikupinyin::UILanguage::kEnglish;
+	}
+	if (const char* languages = getenv("LANGUAGE")) {
+		std::string first = languages;
+		first = first.substr(0, first.find(':'));
+		if (!first.empty())
+			locale = first;
+	}
+	return haikupinyin::UILanguageFor(locale);
+}
+
+
+std::string
+UI(const char* english, const char* simplified)
+{
+	static const haikupinyin::UILanguage sLanguage = SessionUILanguage();
+	const haikupinyin::Converter* table = nullptr;
+	if (sLanguage == haikupinyin::UILanguage::kTraditional) {
+		static const haikupinyin::Converter* sTable = []() {
+			auto* loaded = new haikupinyin::Converter;
+			for (const std::string& place : DataDirectories()) {
+				if (loaded->Load(place + "/s2t.txt"))
+					break;
+			}
+			return loaded;
+		}();
+		table = sTable;
+	}
+	return haikupinyin::UIText(sLanguage, table, english, simplified);
+}

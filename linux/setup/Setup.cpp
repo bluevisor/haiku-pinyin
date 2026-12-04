@@ -14,6 +14,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <unordered_map>
 
 #include "../../engine/Engine.h"
 #include "../../engine/Phrases.h"
@@ -25,14 +26,18 @@
 #define HP_VERSION "0"
 #endif
 
-static bool sChinese = true;
-
-
-// The menus' Chinese, or English when the locale isn't Chinese.
+// The window's words in the session's language, as the menus' (UI() in
+// ../Common.h): English, 简体, or 繁體 from the simplified. Kept, so GTK can
+// have the text for as long as the window lives.
 static const char*
 T(const char* chinese, const char* english)
 {
-	return sChinese ? chinese : english;
+	static std::unordered_map<std::string, std::string> sShown;
+	std::string key = std::string(chinese) + '\n' + english;
+	auto found = sShown.find(key);
+	if (found == sShown.end())
+		found = sShown.emplace(key, UI(english, chinese)).first;
+	return found->second.c_str();
 }
 
 
@@ -333,8 +338,10 @@ Import(GtkWidget*, gpointer data)
 	std::string path = Choose(setup, false);
 	if (path.empty())
 		return;
-	if (haikupinyin::Engine* engine = Loaded(setup))
-		Tell(setup, engine->ImportWords(path).Summary());
+	if (haikupinyin::Engine* engine = Loaded(setup)) {
+		haikupinyin::Engine::ImportResult result = engine->ImportWords(path);
+		Tell(setup, T(result.Summary().c_str(), result.Summary(true).c_str()));
+	}
 }
 
 
@@ -350,9 +357,10 @@ Export(GtkWidget*, gpointer data)
 		return;
 	int count = 0;
 	if (engine->ExportWords(path, &count)) {
-		Tell(setup, sChinese
-			? "导出了 " + std::to_string(count) + " 个学到的词：" + path
-			: "Exported " + std::to_string(count) + " learned words: " + path);
+		std::string chinese = "导出了 " + std::to_string(count) + " 个学到的词：";
+		std::string english = "Exported " + std::to_string(count)
+			+ " learned words: ";
+		Tell(setup, T(chinese.c_str(), english.c_str()) + path);
 	} else {
 		Tell(setup, std::string(T("没能写入 ", "Couldn't write ")) + path,
 			GTK_MESSAGE_ERROR);
@@ -746,8 +754,6 @@ main(int argc, char** argv)
 		printf("haiku-pinyin-setup %s\n", HP_VERSION);
 		return 0;
 	}
-	const gchar* const* languages = g_get_language_names();
-	sChinese = languages[0] != nullptr && g_str_has_prefix(languages[0], "zh");
 
 	Setup setup;
 	// One window: opening it again brings this one forward.

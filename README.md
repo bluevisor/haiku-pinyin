@@ -131,8 +131,9 @@ window: 设置… in that menu, the gear by 海酷拼音 in Settings → Keyboar
 Input Sources, or Preferences in `ibus-setup`. A change takes effect at once,
 with no restart. The window also has the 词库 actions and **Report a
 problem**, which opens a new GitHub issue with the version, the system and
-the settings filled in, never anything you typed. It's in Chinese, or
-English when the system's language isn't.
+the settings filled in, never anything you typed. The menu and the window
+follow the system's language, as on the Mac (and on Haiku): English, 简体
+or 繁體 Chinese.
 
 **Fcitx5**: add **海酷拼音 Haiku Pinyin** in `fcitx5-configtool` (on KDE,
 System Settings → Input Method → Add Input Method); switch

@@ -319,35 +319,58 @@ Engine::ImportWords(const std::string& path)
 
 
 std::string
-Engine::ImportResult::Summary() const
+Engine::ImportResult::Summary(bool english) const
 {
+	auto in = [english](const char* chinese, const char* inEnglish) {
+		return std::string(english ? inEnglish : chinese);
+	};
 	switch (problem) {
 		case ImportProblem::kNone:
 			break;
 		case ImportProblem::kUnreadable:
-			return "没能导入：读不了这个文件。";
+			return in("没能导入：读不了这个文件。", "Couldn't read that file.");
 		case ImportProblem::kNotUtf8:
-			return "没能导入：不是 UTF-8 文本。GBK 的话，先用 iconv -f GBK -t UTF-8 转换。";
+			return in("没能导入：不是 UTF-8 文本。GBK 的话，先用 iconv -f GBK -t UTF-8 转换。",
+				"That file isn't UTF-8 text. If it's GBK, convert it first: "
+				"iconv -f GBK -t UTF-8");
 		case ImportProblem::kBinaryPlist:
-			return "没能导入：这是二进制的 plist，先用 plutil -convert xml1 转成文本。";
+			return in("没能导入：这是二进制的 plist，先用 plutil -convert xml1 转成文本。",
+				"That's a binary plist. Convert it first: plutil -convert xml1");
 		case ImportProblem::kNotSaved:
-			return "没能导入：存不了学到的词。";
+			return in("没能导入：存不了学到的词。", "Couldn't save the learned words.");
 	}
 	if (format.empty() || (words == 0 && phrases == 0))
-		return "文件里没有能导入的词或短语。";
-	static const struct { const char* format; const char* name; } kNames[] = {
-		{"Haiku Pinyin", "海酷拼音"},
-		{"Sogou", "搜狗词库"},
-		{"Sogou custom phrases", "搜狗自定义短语"},
-		{"Rime user dictionary", "Rime 用户词典"},
-		{"Rime custom phrases", "Rime 自定义短语"},
-		{"text replacements", "Mac 文本替换"},
-		{"mixed", "几种格式"},
+		return in("文件里没有能导入的词或短语。", "Found nothing to import in that file.");
+	static const struct {
+		const char* format;
+		const char* name;
+		const char* english;
+	} kNames[] = {
+		{"Haiku Pinyin", "海酷拼音", "Haiku Pinyin"},
+		{"Sogou", "搜狗词库", "Sogou word list"},
+		{"Sogou custom phrases", "搜狗自定义短语", "Sogou custom phrases"},
+		{"Rime user dictionary", "Rime 用户词典", "Rime user dictionary"},
+		{"Rime custom phrases", "Rime 自定义短语", "Rime custom phrases"},
+		{"text replacements", "Mac 文本替换", "Mac text replacements"},
+		{"mixed", "几种格式", "several formats"},
 	};
 	std::string name = format;
 	for (const auto& known : kNames) {
 		if (format == known.format)
-			name = known.name;
+			name = english ? known.english : known.name;
+	}
+	if (english) {
+		std::string summary = "Imported ";
+		if (words > 0)
+			summary += std::to_string(words) + " words";
+		if (words > 0 && phrases > 0)
+			summary += " and ";
+		if (phrases > 0)
+			summary += std::to_string(phrases) + " phrases";
+		summary += " (" + name + ").";
+		if (skipped > 0)
+			summary += " Skipped " + std::to_string(skipped) + ".";
+		return summary;
 	}
 	std::string summary = "导入了";
 	if (words > 0)

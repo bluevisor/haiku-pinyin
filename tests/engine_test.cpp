@@ -14,6 +14,7 @@
 
 #include "../engine/Engine.h"
 #include "../engine/Report.h"
+#include "../engine/UIText.h"
 #include "../engine/VMode.h"
 
 using namespace haikupinyin;
@@ -909,6 +910,36 @@ int
 main(int argc, char** argv)
 {
 	sData = argc > 1 ? argv[1] : "build/data";
+
+	// The menus' language: the system's, as on the Mac.
+	{
+		struct { const char* locale; UILanguage want; } kLocales[] = {
+			{"en_US.UTF-8", UILanguage::kEnglish}, {"C", UILanguage::kEnglish},
+			{"", UILanguage::kEnglish}, {"zu_ZA", UILanguage::kEnglish},
+			{"zh_CN.UTF-8", UILanguage::kSimplified},
+			{"zh_SG", UILanguage::kSimplified}, {"zh", UILanguage::kSimplified},
+			{"zh_TW.UTF-8", UILanguage::kTraditional},
+			{"zh_HK", UILanguage::kTraditional}, {"zh_MO", UILanguage::kTraditional},
+			{"zh-Hant", UILanguage::kTraditional},
+			{"zh_Hans_HK", UILanguage::kSimplified},
+			{"zh_Hant_CN", UILanguage::kTraditional},
+			{"zh-Hans-CN", UILanguage::kSimplified},
+		};
+		const char* kNames[] = {"English", "simplified", "traditional"};
+		for (const auto& locale : kLocales) {
+			std::string what = std::string("UILanguageFor ") + locale.locale;
+			Expect(what.c_str(), kNames[int(UILanguageFor(locale.locale))],
+				kNames[int(locale.want)]);
+		}
+		Converter traditional;
+		traditional.Load(sData + "/s2t.txt");
+		Expect("UIText English", UIText(UILanguage::kEnglish, &traditional,
+			"Word lists", "词库"), "Word lists");
+		Expect("UIText simplified", UIText(UILanguage::kSimplified,
+			&traditional, "Word lists", "词库"), "词库");
+		Expect("UIText traditional", UIText(UILanguage::kTraditional,
+			&traditional, "Settings…", "导入词库…"), "導入詞庫…");
+	}
 
 	// Full pinyin: sentences, abbreviations, unfinished syllables, ü as v.
 	ExpectFirst("full", Script::kSimplified, "nihao", "你好");

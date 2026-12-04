@@ -99,7 +99,9 @@ public:
 		int skipped = 0;		// entries it couldn't use
 		ImportProblem problem = ImportProblem::kNone;
 
-		std::string Summary() const;	// in Chinese, for Linux and Haiku
+		// For Linux and Haiku: in simplified Chinese, or in English (the
+		// Mac's words, macos/Words.swift).
+		std::string Summary(bool english = false) const;
 	};
 	bool ExportWords(const std::string& path, int* count = nullptr);
 	ImportResult ImportWords(const std::string& path);
@@ -118,6 +120,10 @@ public:
 
 	const Options& GetOptions() const { return fOptions; }
 	void SetOptions(const Options& options);
+	// The simplified-to-traditional table (s2t.txt): read-only once loaded,
+	// so the menus and windows can show their words in 繁體 through it, on
+	// any thread (UIText.h).
+	const Converter& TraditionalTable() const { return fToTraditional; }
 	static std::vector<std::string> Layouts();
 
 	bool Chinese() const { return fChinese; }
