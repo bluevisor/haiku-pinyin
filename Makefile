@@ -92,7 +92,7 @@ $(OBJ)/haiku_%.o: haiku/%.cpp haiku/*.h engine/*.h
 	$(CXX) $(CXXFLAGS) -fPIC -DHP_VERSION='"$(VERSION)"' -c $< -o $@
 
 $(ADDON): $(ADDON_OBJECTS) $(ENGINE)
-	$(CXX) -shared -o $@ $(ADDON_OBJECTS) $(ENGINE) -lbe -llocale -ltracker \
+	$(CXX) -shared -o $@ $(ADDON_OBJECTS) $(ENGINE) -lbe -ltracker \
 		/boot/system/servers/input_server
 
 install: all data

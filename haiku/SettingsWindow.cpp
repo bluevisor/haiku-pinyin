@@ -209,7 +209,8 @@ Box(const char* label, BView* contents)
 
 
 SettingsWindow::SettingsWindow(BMessenger method,
-	const haikupinyin::Options& options)
+	const haikupinyin::Options& options,
+	const haikupinyin::Converter* traditional)
 	:
 	BWindow(BRect(0, 0, 100, 100),
 		UI(traditional, "Haiku Pinyin Settings", "海酷拼音设置"), B_TITLED_WINDOW,
