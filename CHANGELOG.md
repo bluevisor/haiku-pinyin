@@ -15,6 +15,10 @@ to the version.
   switches, the window buttons as colored dots on the left. The 中/英 menu
   item names Shift as ⇧, as CuteFish's menus name keys. Other desktops
   look as before; a candidate window theme you picked yourself is kept.
+  The menu bar shows 中 for the input method, in the bar's own white or
+  black, in place of the blue app icon.
+- **One settings item in the Fcitx5 menu.** The menu had both 设置… and
+  Fcitx5's own Configure, which open the same window; 设置… is gone.
 
 ## 0.1.51 — 2026-12-03
 
