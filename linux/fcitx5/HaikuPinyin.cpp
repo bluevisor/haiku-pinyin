@@ -775,16 +775,8 @@ HaikuPinyinEngine::_BuildMenus()
 		words->menu()->addAction(_NewItem(key, [label]() { return label; },
 			nullptr, [this, key]() { fWords.Activate(key); }));
 	}
-
-	// This input method's page of Fcitx5's settings, which has every option.
-	fTopItems.push_back(_NewItem("setup", []() { return UI("Settings…", "设置…"); },
-		nullptr, []() {
-			// fcitx5-config-qt opens straight at the page; KDE's
-			// fcitx5-configtool (the KCM) is the fallback.
-			fcitx::startProcess({"sh", "-c",
-				"fcitx5-config-qt fcitx://config/inputmethod/haiku-pinyin"
-				" || fcitx5-configtool"});
-		}));
+	// No Settings… here: Fcitx5 puts its own Configure in every input
+	// method's menu, and it opens the same settings window.
 }
 
 
