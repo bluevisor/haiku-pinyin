@@ -26,6 +26,11 @@ static const char* const kDark = "haiku-pinyin-cutefish-dark";
 static const char* const kDefaultLight = "default";
 static const char* const kDefaultDark = "default-dark";
 static const char* const kDefaultFont = "Sans 10";
+// The menu bar shows the input method's label (中) as text rather than its
+// app icon; Fcitx5 draws the text in one color, so it follows dark and light.
+static const char* const kTrayTextDark = "#ffffff";	// on the dark menu bar
+static const char* const kTrayTextLight = "#1d1d1f";	// on the light one
+static const char* const kTrayTextDefault = "#ffffff";
 
 // The panel's shadow on each side (it falls a little), its corner radius,
 // and the space from its edge to the candidates' highlight.
@@ -462,6 +467,12 @@ CuteFishTheme::Update()
 			config.setValueByPath("DarkTheme", kDefaultDark);
 		if (font == ReadFirstLine(FontFile()))
 			config.setValueByPath("Font", kDefaultFont);
+		if (value("TrayTextColor") == kTrayTextLight
+			|| (value("PreferTextIcon") == "True" && value("TrayOutlineColor") == "#00000000")) {
+			config.setValueByPath("PreferTextIcon", "False");
+			config.setValueByPath("TrayTextColor", kTrayTextDefault);
+			config.setValueByPath("TrayOutlineColor", "#000000");
+		}
 		ui->setConfig(config);
 		return;
 	}
@@ -503,6 +514,15 @@ CuteFishTheme::Update()
 		if (darkTheme == kDefaultDark || darkTheme == kDark)
 			set("DarkTheme", kDark);
 		set("UseDarkTheme", "True");
+	}
+	// 中 in the menu bar, not the blue app icon, unless the user chose a text
+	// icon of their own (then it's theirs, colors included).
+	const bool trayOurs = value("PreferTextIcon") != "True"
+		|| value("TrayOutlineColor") == "#00000000";
+	if (trayOurs && config.valueByPath("PreferTextIcon") != nullptr) {
+		set("PreferTextIcon", "True");
+		set("TrayTextColor", appearance.dark ? kTrayTextDark : kTrayTextLight);
+		set("TrayOutlineColor", "#00000000");
 	}
 	const std::string fontFile = FontFile();
 	if (font == kDefaultFont || font == ReadFirstLine(fontFile)) {
