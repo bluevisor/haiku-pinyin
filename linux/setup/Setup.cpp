@@ -477,6 +477,163 @@ Report(GtkWidget*, gpointer data)
 }
 
 
+// #pragma mark - CuteFish
+
+
+// CuteFish's look, from its settings file: its neutral greys, light or
+// dark, the accent color on switches and selections, its UI font, and the
+// window buttons at the left as its own windows have them. GTK 3 under
+// Wayland takes the button order and the font from GNOME's settings, not
+// the settings.ini CuteFish writes, so they are set here.
+static std::string
+CuteFishCss(const CuteFishAppearance& look)
+{
+	struct Colors {
+		const char *window, *bar, *card, *button, *hover, *pressed, *text, *caption,
+			*captionOff, *track, *line, *segment, *dot;
+	};
+	static const Colors kLight = {"#f2f2f4", "#ffffff", "#ffffff", "#e9e9eb",
+		"#e1e1e3", "#d6d6d8", "#262626", "#383838", "#7f7f7f", "#d9d9db",
+		"rgba(0,0,0,0.07)", "#ffffff", "#d6d6d7"};
+	static const Colors kDark = {"#232325", "#2c2c2d", "#2c2c2e", "#3a3a3c",
+		"#444446", "#4c4c4e", "#e8e8ea", "#cacbce", "#707070", "#48484a",
+		"rgba(255,255,255,0.07)", "#5a5a5c", "#5c5c5e"};
+	const Colors& c = look.dark ? kDark : kLight;
+	char accent[8];
+	snprintf(accent, sizeof(accent), "#%06x", look.accent & 0xffffff);
+	const char* close = look.coloredControls ? "#ee5a6a" : c.dot;
+	const char* minimize = look.coloredControls ? "#f4b63f" : c.dot;
+	const char* maximize = look.coloredControls ? "#3cc68a" : c.dot;
+
+	std::string css;
+	auto add = [&css](const std::string& rule) { css += rule + "\n"; };
+	auto color = [](const char* value) { return std::string(value); };
+	add("window.background, .background { background-color: " + color(c.window)
+		+ "; color: " + c.text + "; }");
+	add("label { color: " + color(c.text) + "; }");
+	add(".dim-label { opacity: 0.6; }");
+	// The compositor rounds the window and gives it its shadow.
+	add("decoration, decoration:backdrop { box-shadow: none; border-radius: 14px; }");
+	add("headerbar, headerbar:backdrop { background: " + color(c.bar)
+		+ "; border: none; box-shadow: none; padding: 0 13px;"
+		" border-radius: 14px 14px 0 0; }");
+	add("headerbar .title { color: " + color(c.caption) + "; font-weight: 600; }");
+	add("headerbar:backdrop .title { color: " + color(c.captionOff) + "; }");
+	// The window buttons as the compositor draws its own: 14 px dots, 9 px
+	// apart, the first 13 px in. GTK keeps a button the size of its icon,
+	// so the dot is painted inside a narrower one.
+	auto dot = [](const char* value) {
+		return std::string("background: radial-gradient(circle closest-side, ")
+			+ value + " 88%, transparent 100%) center / 14px 14px no-repeat;";
+	};
+	add("headerbar button.titlebutton { min-width: 14px; min-height: 14px;"
+		" padding: 0; margin: 0 3px 0 0; border: none; box-shadow: none;"
+		" color: transparent; " + dot(c.dot) + " }");
+	add("headerbar button.titlebutton.close { " + dot(close) + " }");
+	add("headerbar button.titlebutton.minimize { " + dot(minimize) + " }");
+	add("headerbar button.titlebutton.maximize { " + dot(maximize) + " }");
+	add("headerbar:backdrop button.titlebutton { " + dot(c.dot) + " }");
+	add("headerbar button.titlebutton image { opacity: 0; }");
+	// The page switcher: a segmented control.
+	add("stackswitcher, .stack-switcher { background: " + color(c.button)
+		+ "; border-radius: 8px; padding: 2px; }");
+	add("stackswitcher button, .stack-switcher button { background: none;"
+		" border: none; box-shadow: none; border-radius: 6px; min-height: 22px;"
+		" padding: 0 16px; margin: 0; color: " + color(c.text) + "; }");
+	add("stackswitcher button:checked, .stack-switcher button:checked"
+		" { background: " + color(c.segment)
+		+ "; box-shadow: 0 1px 2px rgba(0,0,0,0.18); }");
+	// The boxed lists: cards on the window's grey.
+	add("frame > border { border: none; }");
+	add("list { background: " + color(c.card) + "; border-radius: 10px; }");
+	add("list row { border-bottom: 1px solid " + color(c.line) + "; }");
+	add("list row:last-child { border-bottom: none; }");
+	add("button { background: " + color(c.button)
+		+ "; background-image: none; border: none; box-shadow: none;"
+		" text-shadow: none; -gtk-icon-shadow: none; border-radius: 8px;"
+		" color: " + c.text + "; }");
+	add("button:hover { background: " + color(c.hover) + "; }");
+	add("button:active, button:checked { background: " + color(c.pressed) + "; }");
+	add("button:disabled { opacity: 0.5; }");
+	add("button.suggested-action, button.default { background: " + color(accent)
+		+ "; color: #ffffff; }");
+	add("spinbutton, spinbutton entry { background: " + color(c.button)
+		+ "; border: none; box-shadow: none; border-radius: 8px; color: "
+		+ c.text + "; }");
+	add("spinbutton button { background: none; border-radius: 8px; }");
+	add("switch { background: " + color(c.track)
+		+ "; border: none; box-shadow: none; border-radius: 14px; }");
+	add("switch:checked { background: " + color(accent) + "; }");
+	add("switch slider { background: #ffffff; border: none; border-radius: 50%;"
+		" box-shadow: 0 1px 2px rgba(0,0,0,0.3); min-width: 20px; min-height: 20px; }");
+	add("*:selected, menuitem:hover, modelbutton:hover { background-color: "
+		+ color(accent) + "; color: #ffffff; }");
+	add("check:checked, radio:checked { background: " + color(accent)
+		+ "; border-color: " + accent + "; color: #ffffff; }");
+	add("menu, .menu, popover { background: " + color(c.bar) + "; color: "
+		+ c.text + "; }");
+	return css;
+}
+
+
+static GtkCssProvider* sCuteFishStyle;
+
+
+static void
+StyleForCuteFish()
+{
+	CuteFishAppearance look = ReadCuteFishAppearance();
+	char size[16];
+	snprintf(size, sizeof(size), "%g", look.fontSize);
+	std::string font = look.font + " " + size;
+	g_object_set(gtk_settings_get_default(),
+		"gtk-application-prefer-dark-theme", look.dark ? TRUE : FALSE,
+		"gtk-decoration-layout", "close,minimize,maximize:",
+		"gtk-font-name", font.c_str(), nullptr);
+	if (sCuteFishStyle == nullptr) {
+		sCuteFishStyle = gtk_css_provider_new();
+		// Above the user's gtk.css, which on CuteFish brings its own rules
+		// for header bars (/usr/share/cutefish-services/gtk/gtk-3.0.css).
+		gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),
+			GTK_STYLE_PROVIDER(sCuteFishStyle),
+			GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
+	}
+	gtk_css_provider_load_from_data(sCuteFishStyle, CuteFishCss(look).c_str(), -1,
+		nullptr);
+}
+
+
+// CuteFish's settings service says when the look changes; the file may be
+// written just after, so read it a moment later.
+static void
+CuteFishChanged(GDBusConnection*, const gchar*, const gchar*, const gchar*,
+	const gchar*, GVariant*, gpointer)
+{
+	static guint sPending = 0;
+	if (sPending != 0)
+		g_source_remove(sPending);
+	sPending = g_timeout_add(150, [](gpointer) -> gboolean {
+		sPending = 0;
+		StyleForCuteFish();
+		return G_SOURCE_REMOVE;
+	}, nullptr);
+}
+
+
+static void
+FollowCuteFish()
+{
+	StyleForCuteFish();
+	if (GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr)) {
+		g_dbus_connection_signal_subscribe(bus, "org.cutefish.Services",
+			"org.cutefish.Services.Appearance", nullptr,
+			"/org/cutefish/Services/Appearance", nullptr,
+			G_DBUS_SIGNAL_FLAGS_NONE, CuteFishChanged, nullptr, nullptr);
+		// Kept for the life of the window.
+	}
+}
+
+
 // #pragma mark - the window
 
 
@@ -583,7 +740,21 @@ Page(GtkWidget* stack, const char* name, const char* title, GtkWidget** page)
 		GTK_POLICY_AUTOMATIC);
 	gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(scroll),
 		TRUE);
-	gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(scroll), 760);
+	int tallest = 760;
+	if (OnCuteFish()) {
+		// Its small screens (a Raspberry Pi's 1024 x 600): the page
+		// scrolls rather than the window running off the bottom.
+		GdkDisplay* display = gdk_display_get_default();
+		GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+		if (monitor == nullptr && gdk_display_get_n_monitors(display) > 0)
+			monitor = gdk_display_get_monitor(display, 0);
+		if (monitor != nullptr) {
+			GdkRectangle area;
+			gdk_monitor_get_workarea(monitor, &area);
+			tallest = std::max(240, std::min(tallest, area.height - 120));
+		}
+	}
+	gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(scroll), tallest);
 	gtk_container_add(GTK_CONTAINER(scroll), *page);
 	gtk_stack_add_titled(GTK_STACK(stack), scroll, name, title);
 }
@@ -741,8 +912,11 @@ static void
 Activate(GApplication* application, gpointer data)
 {
 	Setup* setup = static_cast<Setup*>(data);
-	if (setup->window == nullptr)
+	if (setup->window == nullptr) {
+		if (OnCuteFish())
+			FollowCuteFish();
 		Build(setup);
+	}
 	gtk_window_present(GTK_WINDOW(setup->window));
 }
 

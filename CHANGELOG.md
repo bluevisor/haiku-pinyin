@@ -5,6 +5,17 @@ as changes merge; at release, `tools/release-notes.sh` turns that section
 into the GitHub release notes and the Mac updater's feed, and it's renamed
 to the version.
 
+## Unreleased
+
+- **At home on CuteFish.** With Fcitx5 on the CuteFish desktop, the
+  candidate window now looks like CuteFish's own popups: rounded, with a
+  soft shadow, white or dark grey as the system is set (and switching with
+  it), the chosen candidate in CuteFish's accent color, in its UI font. The
+  settings window takes CuteFish's look too: its greys, the accent on
+  switches, the window buttons as colored dots on the left. The 中/英 menu
+  item names Shift as ⇧, as CuteFish's menus name keys. Other desktops
+  look as before; a candidate window theme you picked yourself is kept.
+
 ## 0.1.51 — 2026-12-03
 
 - **Menus and settings in your system's language, on Linux and Haiku

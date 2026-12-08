@@ -228,8 +228,11 @@ ModeAction::shortText(fcitx::InputContext*) const
 std::string
 ModeAction::longText(fcitx::InputContext*) const
 {
-	return fEngine->Chinese() ? UI("Chinese (Shift switches)", "中文 (Shift 切换)")
-		: UI("English (Shift switches)", "English (Shift 切换)");
+	// Shift, or ⇧ on CuteFish, as its menus name keys.
+	std::string shift = ShiftKeyName();
+	return fEngine->Chinese()
+		? UI(("Chinese (" + shift + " switches)").c_str(), ("中文 (" + shift + " 切换)").c_str())
+		: UI(("English (" + shift + " switches)").c_str(), ("English (" + shift + " 切换)").c_str());
 }
 
 
@@ -254,6 +257,7 @@ HaikuPinyinEngine::HaikuPinyinEngine(fcitx::Instance* instance)
 	:
 	fInstance(instance),
 	fModeAction(this),
+	fTheme(instance),
 	fWords([this](std::function<void()> work) {
 		fDispatcher.schedule(std::move(work));
 	}, [this]() -> haikupinyin::Engine* {
@@ -272,6 +276,7 @@ HaikuPinyinEngine::HaikuPinyinEngine(fcitx::Instance* instance)
 	fDispatcher.attach(&fInstance->eventLoop());
 	// Load the dictionaries now rather than on the first key.
 	_EnsureLoaded();
+	fTheme.Update();
 }
 
 
@@ -560,6 +565,8 @@ HaikuPinyinEngine::activate(const fcitx::InputMethodEntry&,
 	fcitx::InputContext* context = event.inputContext();
 	_EnsureLoaded();
 	_Claim(context);
+	// CuteFish's accent or font may have changed since.
+	fTheme.Update();
 	context->statusArea().addAction(fcitx::StatusGroup::InputMethod,
 		&fModeAction);
 	for (LiveAction* item : fTopItems)
