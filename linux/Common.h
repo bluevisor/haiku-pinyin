@@ -40,3 +40,21 @@ haikupinyin::UILanguage SessionUILanguage();
 // Words in it: the English, or the simplified Chinese, or that through
 // s2t.txt from the first data directory that has it, read the first time.
 std::string UI(const char* english, const char* simplified);
+
+// CuteFish (XDG_CURRENT_DESKTOP names it): there the candidate window and
+// the settings window take its look, and key hints read as on a Mac.
+bool OnCuteFish();
+// How a key hint names Shift: ⇧ on CuteFish, Shift elsewhere.
+const char* ShiftKeyName();
+
+// CuteFish's appearance, from [Appearance] in its services.conf, the file
+// its settings service keeps; the defaults it uses for what isn't there.
+struct CuteFishAppearance {
+	bool dark = false;
+	unsigned accent = 0x1A76FF;	// AccentColor's color, 0xRRGGBB
+	std::string font = "Inter";
+	double fontSize = 9;	// points
+	bool coloredControls = true;	// red, yellow, green window buttons
+};
+std::string CuteFishSettingsPath();
+CuteFishAppearance ReadCuteFishAppearance();

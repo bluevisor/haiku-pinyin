@@ -7,9 +7,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 
 #ifndef HP_DATADIR
 #define HP_DATADIR "/usr/share/haiku-pinyin"
@@ -84,6 +86,8 @@ ReadSettings(haikupinyin::Options* options, bool* chinese)
 			continue;
 		std::string name = line.substr(0, equals);
 		std::string value = line.substr(equals + 1);
+		if (value.size() >= 2 && value.front() == '"' && value.back() == '"')
+			value = value.substr(1, value.size() - 2);
 		bool on = value == "1" || value == "true";
 		if (name == "layout")
 			options->layout = value;
@@ -233,4 +237,76 @@ UI(const char* english, const char* simplified)
 		table = sTable;
 	}
 	return haikupinyin::UIText(sLanguage, table, english, simplified);
+}
+
+
+bool
+OnCuteFish()
+{
+	const char* desktop = getenv("XDG_CURRENT_DESKTOP");
+	if (desktop == nullptr)
+		return false;
+	std::string lower = desktop;
+	for (char& c : lower)
+		c = tolower(static_cast<unsigned char>(c));
+	return lower.find("cutefish") != std::string::npos;
+}
+
+
+const char*
+ShiftKeyName()
+{
+	static const char* sName = OnCuteFish() ? "⇧" : "Shift";
+	return sName;
+}
+
+
+std::string
+CuteFishSettingsPath()
+{
+	return XdgDirectory("XDG_CONFIG_HOME", ".config") + "/cutefish/services.conf";
+}
+
+
+CuteFishAppearance
+ReadCuteFishAppearance()
+{
+	// AccentColor's index, as CuteFish's settings list them: blue, red,
+	// green, purple, pink, orange, grey.
+	static const unsigned kAccents[] = {
+		0x1A76FF, 0xFF5C6D, 0x35BF56, 0x8266FF, 0xCA64AC, 0xFEA042, 0x4F596B,
+	};
+	CuteFishAppearance appearance;
+	std::ifstream file(CuteFishSettingsPath());
+	std::string line;
+	bool inAppearance = false;
+	while (std::getline(file, line)) {
+		if (!line.empty() && line.back() == '\r')
+			line.pop_back();
+		if (!line.empty() && line[0] == '[') {
+			inAppearance = line == "[Appearance]";
+			continue;
+		}
+		size_t equals = line.find('=');
+		if (!inAppearance || equals == std::string::npos)
+			continue;
+		std::string key = line.substr(0, equals);
+		std::string value = line.substr(equals + 1);
+		if (key == "DarkMode")
+			appearance.dark = value == "true";
+		else if (key == "ColoredWindowControls")
+			appearance.coloredControls = value != "false";
+		else if (key == "AccentColor") {
+			int index = atoi(value.c_str());
+			if (index >= 0 && index < int(std::size(kAccents)))
+				appearance.accent = kAccents[index];
+		} else if (key == "Font" && !value.empty())
+			appearance.font = value;
+		else if (key == "FontSize") {
+			double size = atof(value.c_str());
+			if (size >= 6 && size <= 32)
+				appearance.fontSize = size;
+		}
+	}
+	return appearance;
 }

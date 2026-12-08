@@ -27,6 +27,7 @@
 #include "../Cloud.h"
 #include "../Common.h"
 #include "../Words.h"
+#include "CuteFishTheme.h"
 
 
 // The settings, as Fcitx5's configuration tool shows them. Saved in
@@ -180,6 +181,7 @@ private:
 	bool fLoadFailed = false;
 	HaikuPinyinConfig fConfig;
 	ModeAction fModeAction;
+	CuteFishTheme fTheme;	// the candidate window's, on CuteFish
 	// The context the engine state is for.
 	fcitx::TrackableObjectReference<fcitx::InputContext> fLast;
 	std::set<int> fSwallowed;	// keycodes whose releases we eat

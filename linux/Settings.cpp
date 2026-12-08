@@ -219,14 +219,19 @@ BuildProperties()
 	IBusPropList* list = ibus_prop_list_new();
 
 	// GNOME Shell shows the "InputMode" property's symbol in the top bar.
+	// Shift, or ⇧ on CuteFish, as its menus name keys.
+	std::string shift = ShiftKeyName();
 	IBusProperty* mode = NewProperty("InputMode", PROP_TYPE_NORMAL,
-		(chinese ? UI("Chinese (Shift switches)", "中文 (Shift 切换)")
-			: UI("English (Shift switches)", "English (Shift 切换)")).c_str());
+		(chinese ? UI(("Chinese (" + shift + " switches)").c_str(),
+				("中文 (" + shift + " 切换)").c_str())
+			: UI(("English (" + shift + " switches)").c_str(),
+				("English (" + shift + " 切换)").c_str())).c_str());
 	ibus_property_set_symbol(mode,
 		ibus_text_new_from_string(chinese ? "中" : "英"));
 	ibus_property_set_tooltip(mode,
 		ibus_text_new_from_string(
-			UI("Chinese / English (Shift)", "中 / 英 (Shift)").c_str()));
+			UI(("Chinese / English (" + shift + ")").c_str(),
+				("中 / 英 (" + shift + ")").c_str()).c_str()));
 	ibus_prop_list_append(list, mode);
 
 	IBusPropList* layouts = ibus_prop_list_new();

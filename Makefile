@@ -150,7 +150,8 @@ uninstall-ibus:
 FCITX5_MODULES := Fcitx5Core Fcitx5Config Fcitx5Utils
 FCITX5_FOUND := $(if $(LINUX),$(shell $(PKG_CONFIG) --exists $(FCITX5_MODULES) && echo yes))
 FCITX5_ADDON := $(BUILD)/libhaiku-pinyin.so
-FCITX5_SOURCES := linux/fcitx5/HaikuPinyin.cpp linux/Common.cpp linux/Cloud.cpp \
+FCITX5_SOURCES := linux/fcitx5/HaikuPinyin.cpp linux/fcitx5/CuteFishTheme.cpp \
+	linux/Common.cpp linux/Cloud.cpp \
 	linux/Words.cpp
 # Fcitx5 loads addons only from its own directory (or $$FCITX_ADDON_DIRS).
 FCITX5_ADDONDIR ?= $(shell $(PKG_CONFIG) --variable=libdir Fcitx5Core)/fcitx5
