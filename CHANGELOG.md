@@ -5,7 +5,7 @@ as changes merge; at release, `tools/release-notes.sh` turns that section
 into the GitHub release notes and the Mac updater's feed, and it's renamed
 to the version.
 
-## Unreleased
+## 0.1.55 — 2026-12-09
 
 - **At home on CuteFish.** With Fcitx5 on the CuteFish desktop, the
   candidate window now looks like CuteFish's own popups: rounded, with a
