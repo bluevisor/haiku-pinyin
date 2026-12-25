@@ -1462,6 +1462,7 @@ Engine::SelectOnPage(int index)
 void
 Engine::Reset()
 {
+	fRevision++;	// a late AI answer must not touch the emptied list
 	fKeys.clear();
 	fUsed = 0;
 	fPicks.clear();

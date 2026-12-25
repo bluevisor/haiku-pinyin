@@ -1165,6 +1165,20 @@ main(int argc, char** argv)
 			partial = partial || option == "他";
 		Expect("only whole spellings", partial ? "yes" : "no", "no");
 		engine.ProcessKey(Key::kEscape, 0, 0);
+
+		// An answer that comes after the word was committed or dropped.
+		for (bool commit : {false, true}) {
+			Type(engine, "ta");
+			query = engine.AIPickQuery();
+			scores.assign(query.options.size(), -9);
+			scores[1] = -1;
+			if (commit)
+				engine.SelectOnPage(0);
+			else
+				engine.ProcessKey(Key::kEscape, 0, 0);
+			Expect("late pick", engine.SetAIPickResult(query, scores)
+				? "yes" : "no", "no");
+		}
 	}
 
 	// After a commit, the AI's completion is offered; Tab takes it, another

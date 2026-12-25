@@ -5,6 +5,13 @@ as changes merge; at release, `tools/release-notes.sh` turns that section
 into the GitHub release notes and the Mac updater's feed, and it's renamed
 to the version.
 
+## Unreleased
+
+- **No more crash when the AI answers late (Mac).** If you committed or
+  dropped a word just before the AI chose among its candidates, the input
+  method could crash, and apps already open could stop taking Chinese until
+  you reopened them. A late answer is now ignored.
+
 ## 0.1.55 — 2026-12-09
 
 - **At home on CuteFish.** With Fcitx5 on the CuteFish desktop, the
