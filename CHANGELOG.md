@@ -5,7 +5,7 @@ as changes merge; at release, `tools/release-notes.sh` turns that section
 into the GitHub release notes and the Mac updater's feed, and it's renamed
 to the version.
 
-## Unreleased
+## 0.1.57 — 2026-12-24
 
 - **No more crash when the AI answers late (Mac).** If you committed or
   dropped a word just before the AI chose among its candidates, the input
