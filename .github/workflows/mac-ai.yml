@@ -1,6 +1,6 @@
 # The Mac app with its AI helper (macos/ai: Swift, MLX, an Xcode build), which
 # ci.yml leaves out for time. Runs when the helper or the app's build changes,
-# on pushes to main that touch macos/, weekly (a new Xcode image, a package
+# on pushes to main that touch macos/, weekly (a new Xcode, a package
 # gone), and by hand.
 name: Mac AI helper
 
@@ -30,7 +30,8 @@ concurrency:
 jobs:
   mac-ai:
     name: macOS (app with the AI helper)
-    runs-on: macos-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, apple-silicon]
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/sources

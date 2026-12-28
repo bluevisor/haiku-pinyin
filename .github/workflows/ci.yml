@@ -15,17 +15,16 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Runs on our own machines, never on GitHub's. A fork PR is refused by the
+# machine itself, whatever it does to this file; the `if` skips it earlier.
 jobs:
   linux:
     name: Linux (data, tests, bench, IBus, Fcitx5)
-    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux-x64]
     steps:
       - uses: actions/checkout@v5
-      - name: IBus, GTK 3 and Fcitx5 headers
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libibus-1.0-dev libgtk-3-dev fcitx5-modules-dev \
-            libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev
+      # The IBus, GTK 3 and Fcitx5 headers are installed on the machine.
       - uses: ./.github/actions/sources
       - run: make -j"$(nproc)" all
       - run: make test
@@ -44,10 +43,11 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ubuntu-latest
+            runner: linux-x64
           - arch: arm64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
+            runner: orin
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, "${{ matrix.runner }}"]
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/sources
@@ -71,10 +71,15 @@ jobs:
           name: debs-${{ matrix.arch }}
           path: dist/*.deb
           retention-days: 7
+      # Containers write as root; the next checkout could not clear that away.
+      - name: Clean up
+        if: always()
+        run: docker run --rm -v "$PWD":/src ubuntu:24.04 rm -rf /src/build /src/dist
 
   macos:
     name: macOS (app without AI, tests)
-    runs-on: macos-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, apple-silicon]
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/sources
@@ -85,7 +90,8 @@ jobs:
 
   haiku:
     name: Haiku (x86_64 add-on, cross-compiled)
-    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux-x64]
     steps:
       - uses: actions/checkout@v5
       # The compile half of haiku/cross.sh; packaging needs a Haiku machine.
@@ -105,3 +111,7 @@ jobs:
               done
               $cxx -shared -o $out/HaikuPinyin $out/*.o -lbe -ltracker
               ls -l $out/HaikuPinyin'
+      # Containers write as root; the next checkout could not clear that away.
+      - name: Clean up
+        if: always()
+        run: docker run --rm -v "$PWD":/src ubuntu:24.04 rm -rf /src/build /src/dist
